@@ -1,18 +1,23 @@
-# Kopeć: Noc w gazowni
+# Lis pod ziemią: szychta w Guido
 
-Skradanka 2D o sabotażu w jednym pliku `index.html` (Canvas i czysty JavaScript, bez budowania i zewnętrznych zasobów).
+Trudna skradanka 2D w jednym pliku `index.html` (Canvas i czysty JavaScript, bez budowania i zewnętrznych zasobów).
 
 Gra: https://nobodymichael.github.io/andor/
 
-Złam 3 rozdzielnie, znajdź żeton do bram, podłóż ładunek pod sprężarkę i ucieknij łodzią.
+Polska lat 80., historia alternatywna. Kurier Tadek Lis zjeżdża do kopalni Guido w Zabrzu, żeby zniszczyć tajny podsłuch. Zniszcz 3 szafy, znajdź klucz do krat, podłóż ładunek w centrali i ucieknij szolą. Fabuła i postacie są zmyślone, kopalnia istnieje naprawdę. Gra nie jest związana z muzeum.
 
 | Klawisz | Działanie |
 | --- | --- |
 | WASD / strzałki | ruch |
-| Shift | bieg (strażnicy go słyszą) |
-| E (przytrzymaj) | łamanie rozdzielni, podkładanie ładunku |
+| Shift | bieg (słychać go) |
+| E (przytrzymaj) | niszczenie szaf, podkładanie ładunku |
+| Q / F / T | pył, nakrętka, tabaka |
 | P / M / R | pauza / dźwięk / od nowa |
 
-Na telefonie: przeciągnij palcem po lewej stronie, przyciski są po prawej.
+Na telefonie: ruch lewym kciukiem, przyciski po prawej.
 
-Mapa, trasy strażników i parametry rozgrywki są na początku skryptu: `MAP`, `ROUTES`, `CFG`, `KIND`.
+Psy idą po świeżym tropie. Znajdźki leżą za każdym razem gdzie indziej.
+
+Mapa, trasy warty i trudność są na początku skryptu: `MAP`, `ROUTES`, `CFG`, `KIND`, `LOOT`, `FACTS`.
+
+Źródła faktów o kopalni: [Szlak Zabytków Techniki](https://www.zabytkitechniki.pl/culturalheritage/15656/kopalnia-guido), [Dioblina](https://www.dioblina.eu/Zabytkowa_Kopalnia_Wegla_Kamiennego_Guido), [Showcaves](https://www.showcaves.com/english/pl/mines/Guido.html), [Podróże starszego pana](https://podrozestarszegopana.radom.pl/guido/index.html).
