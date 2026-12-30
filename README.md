@@ -4,13 +4,13 @@ Trudna skradanka 2D w jednym pliku `index.html` (Canvas i czysty JavaScript, bez
 
 Gra: https://nobodymichael.github.io/andor/
 
-Polska lat 80., historia alternatywna. Kurier Tadek Lis zjeżdża do kopalni Guido w Zabrzu, żeby zniszczyć tajny podsłuch. Zniszcz 3 szafy, znajdź klucz do krat, podłóż ładunek w centrali i ucieknij szolą. Fabuła i postacie są zmyślone, kopalnia istnieje naprawdę. Gra nie jest związana z muzeum.
+Polska lat 80., historia alternatywna. Kurier Tadek Lis udaje kopalnianego elektryka i zjeżdża do Guido w Zabrzu, żeby zniszczyć tajny podsłuch. Zniszcz 3 szafy, znajdź klucz do krat, podłóż ładunek w centrali i ucieknij szolą. Fabuła i postacie są zmyślone, kopalnia istnieje naprawdę. Gra nie jest związana z muzeum.
 
 | Klawisz | Działanie |
 | --- | --- |
 | WASD / strzałki | ruch |
 | Shift | bieg (słychać go) |
-| E | robota przy szafie i centrali, gaszenie lamp, kryjówki |
+| E | robota przy szafie i centrali, odłączanie lamp, kryjówki |
 | L | lampka Tadka |
 | Q / F / T | pył, nakrętka, tabaka |
 | P / M / R | pauza / dźwięk / od nowa |
@@ -32,7 +32,7 @@ Wszystkie dźwięki powstają w kodzie (Web Audio), bez plików. Ruszają po pie
 ## Minigry
 
 - Szafa z przewodami: prześledź żywy przewód przez splot i przetnij właściwy koniec.
-- Szafa z nadajnikiem: dopasuj swoją falę do bursztynowej i spal obwód.
+- Szafa z nadajnikiem: dopasuj swoją falę do bursztynowej i zewrzyj obwód.
 - Szafa z taśmami: naciśnij E, gdy czerwony znacznik mija zielone pole przy ostrzu.
 - Centrala: utrzymaj drżącą żerdź w ruchomym zielonym polu, aż ładunek siądzie.
 - Warta chodzi dalej, a błąd słychać. Pyrlik (znajdźka) skraca robotę.
@@ -50,4 +50,4 @@ Postacie są własne, a fakty o ubiorze pochodzą z tych źródeł:
 - Akumulator przy pasku i pomarańczowy aparat ucieczkowy, 1987–1989: [wspomnienia z kopalni Morcinek](https://kwkmorcinek.info/wspomnienia-z-morcinka/).
 - Granatowy mundur, uszanka, płaszcz zimowy, stalowa koszula z krawatem i czarne buty straży: [Straż Przemysłowa](https://pl.wikipedia.org/wiki/Stra%C5%BC_Przemys%C5%82owa).
 
-Flanelowa koszula, chustka, watowana kamizelka, golf i ogrodniczki to nasz pomysł, bez potwierdzenia w tych źródłach. Biały hełm przy płaszczu straży też jest zmyślony. Gra nie używa prawdziwych odznak ani znaków.
+Golf, ogrodniczki i zwój kabla na ramieniu Tadka to nasz pomysł, bez potwierdzenia w tych źródłach. Biały hełm przy płaszczu straży też jest zmyślony. Gra nie używa prawdziwych odznak ani znaków.
