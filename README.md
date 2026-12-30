@@ -10,9 +10,12 @@ Polska lat 80., historia alternatywna. Kurier Tadek Lis zjeżdża do kopalni Gui
 | --- | --- |
 | WASD / strzałki | ruch |
 | Shift | bieg (słychać go) |
-| E (przytrzymaj) | niszczenie szaf, podkładanie ładunku |
+| E | robota przy szafie i centrali, gaszenie lamp, kryjówki |
+| L | lampka Tadka |
 | Q / F / T | pył, nakrętka, tabaka |
 | P / M / R | pauza / dźwięk / od nowa |
+| O | mniej lub więcej efektów |
+| X | przerwij minigrę |
 
 Na telefonie: ruch lewym kciukiem, przyciski po prawej.
 
@@ -28,6 +31,12 @@ Wszystkie dźwięki powstają w kodzie (Web Audio), bez plików. Ruszają po pie
 
 ## Minigry
 
-- Szafa podsłuchu: naciśnij E, gdy czerwony znacznik mija zielone pole przy ostrzu. Szpule zmieniają się po każdym cięciu.
+- Szafa z przewodami: prześledź żywy przewód przez splot i przetnij właściwy koniec.
+- Szafa z nadajnikiem: dopasuj swoją falę do bursztynowej i spal obwód.
+- Szafa z taśmami: naciśnij E, gdy czerwony znacznik mija zielone pole przy ostrzu.
 - Centrala: utrzymaj drżącą żerdź w ruchomym zielonym polu, aż ładunek siądzie.
-- Warta chodzi dalej, a błąd słychać. Odejście przerywa robotę.
+- Warta chodzi dalej, a błąd słychać. Pyrlik (znajdźka) skraca robotę.
+
+## Światło
+
+W mroku warta widzi tylko z bliska. Lampy można gasić, ale wartownik przyjdzie je zapalić. Lampka Tadka pomaga widzieć i zdradza go z daleka. Światło, cienie i odbicia liczy shader WebGL, a bez WebGL działa prostsze światło 2D. Lampy świecą równo, tylko jedna zepsuta czasem powoli przygasa. Ustawienie „mniej efektów” wyłącza wstrząsy i osłabia kurz oraz odbicia.
