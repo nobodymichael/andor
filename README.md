@@ -21,3 +21,13 @@ Psy idą po świeżym tropie. Znajdźki leżą za każdym razem gdzie indziej.
 Mapa, trasy warty i trudność są na początku skryptu: `MAP`, `ROUTES`, `CFG`, `KIND`, `LOOT`, `FACTS`.
 
 Źródła faktów o kopalni: [Szlak Zabytków Techniki](https://www.zabytkitechniki.pl/culturalheritage/15656/kopalnia-guido), [Dioblina](https://www.dioblina.eu/Zabytkowa_Kopalnia_Wegla_Kamiennego_Guido), [Showcaves](https://www.showcaves.com/english/pl/mines/Guido.html), [Podróże starszego pana](https://podrozestarszegopana.radom.pl/guido/index.html).
+
+## Dźwięk
+
+Wszystkie dźwięki powstają w kodzie (Web Audio), bez plików. Ruszają po pierwszym dotknięciu albo naciśnięciu klawisza. Głośnik w rogu ekranu lub klawisz M wycisza grę.
+
+## Minigry
+
+- Szafa podsłuchu: naciśnij E, gdy czerwony znacznik mija zielone pole przy ostrzu. Szpule zmieniają się po każdym cięciu.
+- Centrala: utrzymaj drżącą żerdź w ruchomym zielonym polu, aż ładunek siądzie.
+- Warta chodzi dalej, a błąd słychać. Odejście przerywa robotę.
