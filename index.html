@@ -35,6 +35,7 @@ const CFG = {
   detectNear: 5.2, detectFar: 1.7, detectDecay: 0.22, suspicion: 0.3,
   scentStep: 12, scentLife: 9, trackTime: 7, scentReach: 14,          // psy podejmują świeży trop
   dustRadius: 36, dustTime: 7, snuffRadius: 60, snuffTime: 9, lureRange: 160,
+  whistleReach: 160, whistleRange: 135, whistleNear: 46, whistleCool: 8, workTime: .05,      // gwizd i czas przy maszynie
   darkRange: .55, lampReach: 92, trainSpeed: 105, trainNoise: 130, noseRange: 30,
 };
 const KIND = {
@@ -45,14 +46,15 @@ const KIND = {
 const PATROL = 0, SUSPICIOUS = 1, ALARM = 2;
 const CONE = ['255,214,130', '255,140,48', '255,58,58'];
 const ITEMS = {                                // znajdźki
-  pyl:     { name: 'Worek pyłu [Q]', info: 'chmura, przez którą nikt nie widzi' },
-  nakretka:{ name: 'Nakrętka [F]', info: 'rzucona hałasuje i odciąga wartę' },
-  tabaka:  { name: 'Tabaka [T]', info: 'gubi trop i zatrzymuje psy' },
+  pyl:     { name: 'Worek pyłu', info: 'chmura, przez którą nikt nie widzi' },
+  nakretka:{ name: 'Nakrętka', info: 'rzucona hałasuje i odciąga wartę' },
+  tabaka:  { name: 'Tabaka', info: 'gubi trop i zatrzymuje psy' },
   onuce:   { name: 'Szmaty na buty', info: 'bieg jest prawie bezgłośny' },
   klucz:   { name: 'Pyrlik', info: 'górniczy młotek: mniej cięć i szybszy ładunek' },
   plan:    { name: 'Plan kopalni', info: 'widzisz wartę i znajdźki na mapie' },
   glejt:   { name: 'Magnezja', info: 'raz oślepi tych, którzy cię łapią' },
 };
+const USABLE = ['pyl', 'nakretka', 'tabaka'];      // te rzeczy wybiera się w ekwipunku i używa klawiszem Q, reszta działa sama
 const LOOT = ['pyl', 'pyl', 'nakretka', 'nakretka', 'tabaka', 'tabaka', 'onuce', 'klucz', 'plan', 'glejt'];
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -265,6 +267,7 @@ const M = {
   cream:  ramp('4a4238 6e6352 928570 b5a88e d2c6a9 e8dfc4 fffbe8'),
   glow:   ramp('d08a30 e8a540 f8c060 ffd880 ffe8a8 fff4d0 ffffff'),
   mint:   ramp('1c6a50 2a8a66 3fae80 5fce9c 86e8b4 b0f5cf e0ffee'),
+  skor:   ramp('140b07 28170e 432717 623b24 835537 a5744f c79b73'),
   hG:     ramp('0c2014 173a24 255938 377a4f 549a6c 7cb78e aed6b8'),
   red:    ramp('5a1010 8a1c18 c03020 e84a30 ff7048 ffa070 ffd8b0'),
 };
@@ -478,6 +481,8 @@ const ICONS = {
   glos: sprite(16, 16, P => { P.rect(2, 6, 3, 5, M.cream, 5); for (let i = 0; i < 4; i++) P.rect(5 + i, 5 - i, 1, 7 + i * 2, M.cream, 5); for (const [x, y] of [[11, 6], [12, 7], [12, 8], [12, 9], [11, 10], [13, 4], [14, 6], [15, 8], [14, 10], [13, 12]]) P.put(x, y, M.mint, 4); }),
   cisza: sprite(16, 16, P => { P.rect(2, 6, 3, 5, M.stone, 5); for (let i = 0; i < 4; i++) P.rect(5 + i, 5 - i, 1, 7 + i * 2, M.stone, 5); for (let i = 0; i < 5; i++) { P.put(10 + i, 6 + i, M.red, 4); P.put(14 - i, 6 + i, M.red, 4); } }),
   lampka: sprite(16, 16, P => { P.disc(8, 13, 4, 1, M.brass, 2); P.rect(4, 5, 8, 8, M.glow, 3); P.rect(4, 5, 1, 8, M.brass, 2); P.rect(11, 5, 1, 8, M.brass, 2); P.rect(8, 5, 1, 8, M.brass, 3); P.rect(4, 3, 8, 2, M.brass, 4); P.rect(7, 1, 2, 2, M.brass, 5); }),
+  gwizd: sprite(16, 16, P => { P.disc(4, 9, 3, 3, M.skin, 4); P.rect(5, 8, 3, 2, M.scarf, 3); for (const [r, n] of [[4, 5], [7, 7]]) for (let i = 0; i < n * 2; i++) { const a = -.7 + 1.4 * i / (n * 2 - 1); P.put(7 + Math.cos(a) * r, 8.5 + Math.sin(a) * r, M.mint, 5); } }),
+  plecak: sprite(16, 16, P => { P.rect(5, 1, 6, 1, M.skor, 4); P.rect(4, 2, 1, 2, M.skor, 3); P.rect(11, 2, 1, 2, M.skor, 3); P.plate(2, 4, 12, 10, M.wood, 3.4); P.rect(2, 4, 12, 4, M.wood, 4.6); P.rect(7, 7, 2, 3, M.brass, 5); }),
   glejt: sprite(16, 16, P => { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, q = i & 1 ? 4 : 7; for (let k = 0; k < q; k++) P.put(8 + Math.cos(a) * k, 8 + Math.sin(a) * k, M.glow, 6 - k * .5); } }),
 };
 
@@ -492,23 +497,23 @@ const drawIcon = (g, k, cx, cy) => g.drawImage(ICONS[k], cx - 8, cy - 8);
 const grid = (r, rows, pal, x = 0, y = 0) => rows.forEach((s, j) => { for (let i = 0; i < s.length; i++) if (pal[s[i]]) r(pal[s[i]], x + i, y + j); });
 
 const FW = 84, FH = 96, FX = 42, FY = 78, DIRS = 8, FRAMES = 8;
-function renderModel(build, ang) {
-  const col = new Array(FW * FH).fill(null), dep = new Float32Array(FW * FH).fill(-1e9), ca = Math.cos(ang), sa = Math.sin(ang);
+function renderModel(build, ang, K = 1) {     // K: powiększenie do scen intra
+  const FW = 84 * K, FH = 96 * K, FX = 42 * K, FY = 78 * K, col = new Array(FW * FH).fill(null), dep = new Float32Array(FW * FH).fill(-1e9), ca = Math.cos(ang), sa = Math.sin(ang);
   const ball = (x, y, z, r, R, l = 0, flat = 1) => {   // x prawo, y przód, z góra
-    const gx = ca * y - sa * x, gy = sa * y + ca * x, cx = FX + gx, cy = FY + gy * .55 - z * .86, d0 = gy * .86 + z * .5, ry = r * lerp(flat, 1, .45);
+    x *= K; y *= K; z *= K; r *= K; const gx = ca * y - sa * x, gy = sa * y + ca * x, cx = FX + gx, cy = FY + gy * .55 - z * .86, d0 = gy * .86 + z * .5, ry = r * lerp(flat, 1, .45);
     for (let py = Math.ceil(cy - ry); py <= cy + ry; py++) for (let px = Math.ceil(cx - r); px <= cx + r; px++) {
       const nx = (px - cx) / r, ny = (py - cy) / ry, q = nx * nx + ny * ny; if (q > 1 || px < 0 || py < 0 || px >= FW || py >= FH) continue;
       const nz = Math.sqrt(1 - q), d = d0 + nz * r, i = py * FW + px; if (d <= dep[i]) continue;
       dep[i] = d; col[i] = R[clamp(Math.floor(l + .9 + 4.7 * Math.max(0, -.45 * nx - .6 * ny + .6 * nz)), 0, 6)];
     }
   };
-  const limb = (a, b, r0, r1, R, l = 0) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1.1); for (let i = 0; i <= n; i++) { const t = i / n; ball(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(r0, r1, t), R, l); } };
+  const limb = (a, b, r0, r1, R, l = 0) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1.1 * K); for (let i = 0; i <= n; i++) { const t = i / n; ball(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(r0, r1, t), R, l); } };
   const ring = (y, z, rad, r, R, l = 0, up = 0) => { for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; up ? ball(Math.cos(a) * rad, y, z + Math.sin(a) * rad, r, R, l) : ball(Math.cos(a) * rad, y + Math.sin(a) * rad, z, r, R, l); } };
   build(ball, limb, ring);
   const c = makeCanvas(FW, FH), g = c.getContext('2d'), im = g.createImageData(FW, FH); c.glow = [];   // świecące punkty: ślepia psa i szkło latarki
   for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
     const i = y * FW + x, k = i * 4; let q = col[i];
-    if (q && M.glow.includes(q)) c.glow.push([(x - FX) / 2, (y - FY) / 2]); if (q) { const drop = (x && dep[i - 1] - dep[i] > 5) || (x < FW - 1 && dep[i + 1] - dep[i] > 5) || (y && dep[i - FW] - dep[i] > 5); if (drop) q = q.map(v => v * .5); }
+    if (q && M.glow.includes(q)) c.glow.push([(x - FX) / 2, (y - FY) / 2]); if (q) { const drop = (x && dep[i - 1] - dep[i] > 5 * K) || (x < FW - 1 && dep[i + 1] - dep[i] > 5 * K) || (y && dep[i - FW] - dep[i] > 5 * K); if (drop) q = q.map(v => v * .5); }
     else if ((x && col[i - 1]) || (x < FW - 1 && col[i + 1]) || (y && col[i - FW]) || (y < FH - 1 && col[i + FW])) q = [12, 11, 16];
     if (q) { im.data[k] = q[0]; im.data[k + 1] = q[1]; im.data[k + 2] = q[2]; im.data[k + 3] = 255; }
   }
@@ -525,7 +530,7 @@ const wrap = mk => (ball, limb) => {
 const gait = (ph, amp, lift = 3) => ph === null ? { s: 0, l: 0, r: 0, ll: 0, rl: 0, bob: 0 } : { s: Math.sin(ph), l: Math.sin(ph) * amp, r: -Math.sin(ph) * amp, ll: Math.max(0, Math.cos(ph)) * lift, rl: Math.max(0, -Math.cos(ph)) * lift, bob: Math.abs(Math.cos(ph)) * 1.2 };
 const ringOf = (n, fn) => { for (let i = 0; i < n; i++) { const a = i / n * TAU; fn(Math.cos(a), Math.sin(a), i); } };
 /* Postacie: strój elektryka z kopalni i zimowy ubiór straży przemysłowej (źródła w README). Kule, wiele odcieni, czarny kontur. */
-Object.assign(M,{gum:ramp('0b0f0d 151c18 212b25 303d35 435247 5b6c5f 7d8f80'),hW:ramp('55565a 7e8084 a5a7a8 c6c7c4 dddcd6 edece6 fbfaf5'),nav:ramp('0b0e18 151b2c 212b44 31405f 465880 62769d 8b9dbd'),stal:ramp('1f272d 34414a 4e606b 6b808c 8b9faa abbcc4 cfdadd'),futro:ramp('17171b 28282d 3d3d42 56565a 727274 929291 b6b5b1'),kap:ramp('3d1507 6b270a 9c3e10 c95a1a e67b33 f5a15f fcca9c'),kum:ramp('17201a 24362a 34513d 487055 638e6f 8bae92 bad0bb'),skor:ramp('140b07 28170e 432717 623b24 835537 a5744f c79b73')});
+Object.assign(M,{gum:ramp('0b0f0d 151c18 212b25 303d35 435247 5b6c5f 7d8f80'),hW:ramp('55565a 7e8084 a5a7a8 c6c7c4 dddcd6 edece6 fbfaf5'),nav:ramp('0b0e18 151b2c 212b44 31405f 465880 62769d 8b9dbd'),stal:ramp('1f272d 34414a 4e606b 6b808c 8b9faa abbcc4 cfdadd'),futro:ramp('17171b 28282d 3d3d42 56565a 727274 929291 b6b5b1'),kap:ramp('3d1507 6b270a 9c3e10 c95a1a e67b33 f5a15f fcca9c'),kum:ramp('17201a 24362a 34513d 487055 638e6f 8bae92 bad0bb')});
 const AT=Math.PI/2,near=(a,w)=>Math.abs(Math.atan2(Math.sin(a-AT),Math.cos(a-AT)))<w;
 function person(o){return ph=>wrap((b,L,head)=>{
   const mode=o.mode,cr=mode!=='run'&&!o.guard,st=o.guard?5.4:cr?4.4:7.6,w=gait(ph,st,o.guard?2.6:cr?2.6:4.6),h=(o.guard?19.6:cr?17.4:19.4)+w.bob,sh=h+(cr?12.8:14),ln=cr?2.8:o.guard?.4:1.5,X=o.wide||1;
@@ -644,6 +649,8 @@ const Sound = (() => {
     start: () => { if (ac && ac.state !== 'running') { waiting = true; return; } metal(740, .28, .9); metal(740, .28, 1.1, .35); hiss(1.4, 300, .4, 'lowpass', 900, .5, .6); }, saved: () => [880, 1175, 1568].forEach((f, i) => tone(f, 1, 'sine', .2, f * 1.02, i * .07, .9)),
     open: () => { hiss(.07, 2200, .35, 'bandpass'); metal(520, .13, .2); }, close: () => { metal(390, .12, .2); }, cut: n => { hiss(.07, 5200, .5, 'highpass'); hiss(.18, 3200, .3, 'bandpass', 700, .04); tone(440 * Math.pow(2, n * 3 / 12), .2, 'triangle', .24, 0, .03, .3); },
     miss: () => { tone(110, .35, 'sawtooth', .22, 82, 0, .4, 2400); hiss(.3, 3500, .3, 'highpass', 5000); metal(610, .3, .6, .04); }, pass: () => tone(1650, .025, 'square', .05),
+    whistle: () => { tone(1480, .16, 'sine', .3, 1960, 0, .7); tone(1960, .34, 'sine', .3, 1320, .17, .9); hiss(.45, 3200, .05, 'bandpass', 2600, 0, .4); }, echo: (x, y) => at(x, y, 420, () => { tone(1440, .16, 'sine', .4, 1900, 0, 1.3); tone(1900, .34, 'sine', .4, 1280, .17, 1.4); }),
+    winch: () => { hiss(4.6, 340, .8, 'lowpass', 520, 0, .5); tone(82, 4.6, 'triangle', .22, 96, 0, .3); for (let i = 0; i < 8; i++) metal(330 + i % 2 * 50, .07, .2, .3 + i * .55); }, talk: hi => voice(hi ? [[168, .14, 600, 1150], [190, .16, 520, 1300], [158, .24, 640, 1080]] : [[118, .16, 520, 960], [132, .14, 640, 1100], [104, .3, 460, 900]], .4),
     lamp: (x, y) => at(x, y, 300, () => { hiss(.03, 3800, .6, 'bandpass'); tone(900, .04, 'square', .2, 300, .02); }), hide: () => { metal(280, .16, .25); hiss(.16, 900, .3, 'bandpass', 400); },
     steam: (x, y) => at(x, y, 210, () => { hiss(.5, 5200, .16, 'highpass'); hiss(3.2, 4200, .5, 'bandpass', 2400, .4, .4); }), rumble: () => { hiss(2.2, 420, 1.1, 'lowpass', 120, 0, 1); hiss(1.4, 1300, .3, 'bandpass', 500, .2, .8); }, ghost: (x, y) => at(x, y, 260, () => { tone(622, 2.6, 'sine', .22, 587, 0, 1.4); tone(932, 2.2, 'sine', .1, 880, .4, 1.4); }),
     siren: on => { if (ac) siren.gain.setTargetAtTime(on ? .085 : 0, ac.currentTime, .12); },
@@ -671,46 +678,64 @@ const Sound = (() => {
 const keys = new Set(), touch = { used: false, stick: null, act: null, run: false };
 const axis = () => {
   let x = (keys.has('KeyD') || keys.has('ArrowRight')) - (keys.has('KeyA') || keys.has('ArrowLeft')), y = (keys.has('KeyS') || keys.has('ArrowDown')) - (keys.has('KeyW') || keys.has('ArrowUp'));
-  if (touch.stick) { const dx = touch.stick.x - touch.stick.ox, dy = touch.stick.y - touch.stick.oy, d = Math.hypot(dx, dy); if (d > 5) { x = dx / d; y = dy / d; } }
+  if (touch.stick) { const dx = touch.stick.x - touch.stick.ox, dy = touch.stick.y - touch.stick.oy, d = Math.hypot(dx, dy), k = S.mini ? Math.min(1, (d - 5) / 19) : 1; if (d > 5) { x = dx / d * k; y = dy / d * k; } }   // przy maszynie gałka jest czuła: lekki ruch stroi powoli
   const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y];
 };
 const running = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.run;
-const releaseAll = () => { keys.clear(); touch.stick = touch.act = null; };
+const releaseAll = () => { keys.clear(); touch.stick = touch.act = null; S.aim = null; };
 /* Mniej efektów: bez kurzu w snopach, drżenia ekranu i mrugającej lampy. */
 let calm = false; try { const q = localStorage.getItem('guido.efekty'); calm = q ? q === 'mniej' : matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 function toggleCalm() { calm = !calm; try { localStorage.setItem('guido.efekty', calm ? 'mniej' : 'pelne'); } catch (e) {} }
-const QUICK = { KeyQ: 'pyl', KeyF: 'nakretka', KeyT: 'tabaka' };
-const buttons = () => { const W = VW / UI, H = VH / UI; return [{ x: W - 32, y: H - 34, r: 20, label: 'E', act: true, on: touch.act !== null }, S.mini ? { x: W - 76, y: H - 24, r: 15, label: 'Stop', leave: true } : { x: W - 76, y: H - 24, r: 15, label: 'Bieg', run: true, on: touch.run }, { x: W - 60, y: 62, r: 12, icon: Sound.muted ? 'cisza' : 'glos', sound: true }, { x: W - 92, y: 62, r: 12, label: 'II', pause: true }, { x: W - 116, y: H - 24, r: 15, icon: 'lampka', lamp: true, on: S.lamp }, ...['pyl', 'nakretka', 'tabaka'].filter(k => S.bag[k]).map((k, i) => ({ x: W - 22 - i * 36, y: H - 76, r: 15, icon: k }))].filter(b => !(S.mini && H < 240 && (b.lamp || ['pyl', 'nakretka', 'tabaka'].includes(b.icon)))); };   // na niskim ekranie panel minigry potrzebuje miejsca
+const buttons = () => {
+  const W = VW / UI, H = VH / UI, L = [{ x: W - 32, y: H - 34, r: 20, label: 'E', act: true, on: touch.act !== null }, { x: W - 60, y: 62, r: 12, icon: Sound.muted ? 'cisza' : 'glos', sound: true }, { x: W - 92, y: 62, r: 12, label: 'II', pause: true }];
+  if (S.mini) return [...(H < 240 ? L.slice(0, 1) : L), { x: W - 76, y: H - 24, r: 15, label: 'Stop', leave: true }];
+  return [...L, { x: W - 76, y: H - 24, r: 15, label: 'Bieg', run: true, on: touch.run }, { x: W - 114, y: H - 24, r: 15, icon: 'lampka', lamp: true, on: S.lamp }, { x: W - 28, y: H - 80, r: 18, icon: S.sel, use: true, count: S.bag[S.sel], dim: !S.bag[S.sel] }, { x: W - 72, y: H - 64, r: 16, icon: 'gwizd', whistle: true, on: !!S.aim, dim: S.whistleT > 0 }, { x: W - 124, y: 62, r: 12, icon: 'plecak', pack: true }];
+};
+/* Pasek rzeczy: na komputerze na dole, na telefonie pod listą celów. Dotknięcie albo kliknięcie wybiera rzecz dla Q. */
+const slotRow = () => { const H = VH / UI; return { x: 8, y: !touch.used ? H - 32 : H < 240 ? 43 : 98, step: 27 }; };
+const slotAt = p => { const r = slotRow(), i = Math.floor((p.x - r.x) / r.step); return p.y > r.y - 4 && p.y < r.y + 28 && i >= 0 && i < USABLE.length ? USABLE[i] : null; };
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault();
-  Sound.init(); if (e.repeat) return; keys.add(e.code); touch.used = false; if (e.code === 'KeyE' || (S.mini && e.code === 'Space')) S.press = true;
+  if (e.code === 'Tab') e.preventDefault(); Sound.init(); if (e.repeat) return; keys.add(e.code); touch.used = false; if (e.code === 'KeyE' || (S.mini && e.code === 'Space')) S.press = true;
   if (e.code === 'KeyM') Sound.toggle(); if (e.code === 'KeyL') toggleLamp(); if (e.code === 'KeyO') toggleCalm();
-  if (S.mode === 'menu' || S.mode === 'won' || S.mode === 'lost') { if (S.modeT > (S.mode === 'menu' ? .35 : 1.3) && ['Enter', 'Space', 'KeyR'].includes(e.code)) start(); return; }
+  if (S.mode === 'intro') { if (S.modeT > .3 && ['Enter', 'Space', 'Escape', 'KeyE', 'KeyX'].includes(e.code)) start(); return; }
+  if (S.mode === 'menu' && e.code === 'KeyI') { playIntro(); return; }
+  if (S.mode === 'menu' || S.mode === 'won' || S.mode === 'lost') { if (S.modeT > (S.mode === 'menu' ? .35 : 1.3) && ['Enter', 'Space', 'KeyR'].includes(e.code)) begin(); return; }
+  if (S.mode === 'eq') { packKey(e.code); return; }
   if ((e.code === 'Escape' || e.code === 'KeyX') && S.mini) { Sound.close(); closeMini(); return; }
+  if (e.code === 'Escape' && S.aim) { S.aim = null; return; }
   if (e.code === 'KeyP' || e.code === 'Escape') setPause(S.mode === 'play');
   else if (S.mode === 'pause' && (e.code === 'Enter' || e.code === 'Space')) setPause(false);
-  else if (e.code === 'KeyR' && S.mode === 'pause') start(); else if (QUICK[e.code]) useItem(QUICK[e.code]);
+  else if (e.code === 'KeyR' && S.mode === 'pause') start(); else if (S.mode !== 'play' || S.mini) return;
+  else if (e.code === 'KeyQ') useItem(S.sel); else if (e.code === 'KeyF') aimWhistle(); else if (e.code === 'KeyI' || e.code === 'Tab') openPack(true); else if (/^Digit[1-3]$/.test(e.code)) selectItem(USABLE[e.code[5] - 1]);
 });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('wheel', e => { if (S.mode === 'play' && !S.mini && Math.abs(e.deltaY) > 3 && performance.now() - lastWheel > 120) { lastWheel = performance.now(); cycleItem(Math.sign(e.deltaY)); } }, { passive: true });
+let lastWheel = 0;
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyF' && S.aim && S.aim.id === undefined) whistle(); });
 addEventListener('blur', () => { releaseAll(); setPause(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); setPause(true); } });
 const toView = e => ({ x: e.clientX / cssPerPx / UI, y: e.clientY / cssPerPx / UI });
 function bindPointer(cv) {
   cv.addEventListener('pointerdown', e => {
     e.preventDefault(); Sound.init(); touch.used = e.pointerType !== 'mouse';
+    if (S.mode === 'intro') { if (S.modeT > .3) start(); return; }
+    if (S.mode === 'eq') { packTap(toView(e)); return; }
+    if (S.mode === 'play' && !S.mini && !touch.used) { const q = slotAt(toView(e)); if (q) selectItem(q); return; }
     if (S.mini && !touch.used) { S.press = true; return; }
-    if (S.mode === 'pause') { const q = toView(e); if (Math.hypot(q.x - VW / UI + 24, q.y - 24) < 18) Sound.toggle(); else if (Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) toggleCalm(); else setPause(false); return; } if (S.mode !== 'play') { const q = toView(e); if (touch.used && Math.hypot(q.x - VW / UI + 24, q.y - 24) < 22) { Sound.toggle(); return; } if (touch.used && Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) { toggleCalm(); return; } touch.run = false; if (S.modeT > (S.mode === 'menu' ? .35 : 1.3)) start(); return; } if (!touch.used) return;
-    const p = toView(e), b = buttons().find(q => Math.hypot(p.x - q.x, p.y - q.y) < q.r + 5);
-    if (b) { if (b.act) { touch.act = e.pointerId; S.press = true; } else if (b.sound) Sound.toggle(); else if (b.pause) setPause(true); else if (b.lamp) toggleLamp(); else if (b.leave) { Sound.close(); closeMini(); } else if (b.run) touch.run = !touch.run; else useItem(b.icon); } else if (p.x < VW / UI * .6 && !touch.stick) touch.stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
+    if (S.mode === 'pause') { const q = toView(e); if (Math.hypot(q.x - VW / UI + 24, q.y - 24) < 18) Sound.toggle(); else if (Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) toggleCalm(); else setPause(false); return; } if (S.mode !== 'play') { const q = toView(e); if (touch.used && Math.hypot(q.x - VW / UI + 24, q.y - 24) < 22) { Sound.toggle(); return; } if (touch.used && Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) { toggleCalm(); return; } touch.run = false; if (S.mode === 'menu') { const q = toView(e); if (q.x < 74 && q.y < 44) { playIntro(); return; } } if (S.modeT > (S.mode === 'menu' ? .35 : 1.3)) begin(); return; } if (!touch.used) return;
+    const p = toView(e), slot = !S.mini && slotAt(p); if (slot) { selectItem(slot); return; }
+    const b = buttons().find(q => Math.hypot(p.x - q.x, p.y - q.y) < q.r + 5);
+    if (b) { if (b.act) { touch.act = e.pointerId; S.press = true; } else if (b.sound) Sound.toggle(); else if (b.pause) setPause(true); else if (b.lamp) toggleLamp(); else if (b.leave) { Sound.close(); closeMini(); } else if (b.run) touch.run = !touch.run; else if (b.pack) openPack(true); else if (b.whistle) { aimWhistle(e.pointerId); if (S.aim) Object.assign(S.aim, { ox: p.x, oy: p.y }); } else if (b.use) useItem(S.sel); } else if (p.x < VW / UI * .6 && !touch.stick) touch.stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
   });
   cv.addEventListener('contextmenu', e => e.preventDefault());
 }
-addEventListener('pointermove', e => { 
+addEventListener('pointermove', e => {
+  if (S.aim && S.aim.id === e.pointerId) { const q = toView(e), dx = q.x - S.aim.ox, dy = q.y - S.aim.oy; if (Math.hypot(dx, dy) > 9) S.aim.a = Math.atan2(dy, dx); return; }
   const s = touch.stick; if (!s || s.id !== e.pointerId) return; Object.assign(s, toView(e));
   const d = Math.hypot(s.x - s.ox, s.y - s.oy); if (d > 26) { s.ox += (s.x - s.ox) * (1 - 26 / d); s.oy += (s.y - s.oy) * (1 - 26 / d); }   // gałka idzie za kciukiem
 });
-const pointerEnd = e => { Sound.init(); if (touch.stick && touch.stick.id === e.pointerId) touch.stick = null; if (touch.act === e.pointerId) touch.act = null; };
+const pointerEnd = e => { Sound.init(); if (S.aim && S.aim.id === e.pointerId) { if (e.type === 'pointerup') whistle(); else S.aim = null; } if (touch.stick && touch.stick.id === e.pointerId) touch.stick = null; if (touch.act === e.pointerId) touch.act = null; };
 for (const n of ['touchend', 'click']) addEventListener(n, () => Sound.init());   // iPhone odblokowuje dźwięk dopiero przy puszczeniu palca
 addEventListener('pointerup', pointerEnd); addEventListener('pointercancel', pointerEnd);
 
@@ -730,6 +755,7 @@ function reset() {
     heat: 0, grace: 0, scent: [], snuff: [], lures: [], rings: [], toast: null, facts: [], beep: 0, lampsOff: WALL_LAMPS.map(() => false), blackout: false, dark: false, lamp: true, hide: null, train: null, trainT: 9, trainN: 0, vents: VENTS.map(v => 4 + v[2]), ghost: null, ghostT: rnd(45, 110), told: {},
     bag: { pyl: 0, nakretka: 0, tabaka: 0, onuce: 0, klucz: 0, plan: 0, glejt: 0 },
     loot: LOOT.map((type, i) => ({ type, x: spots[i][0] * T + 8, y: spots[i][1] * T + 8 })),
+    sel: S.sel || 'pyl', aim: null, whistleT: 0,
     token: false, planted: false, fuse: 0, blown: false, hint: '', progress: 0, target: null, mini: null, press: false,
     terminals: TERMINALS.map(t => ({ ...t, done: false })), gates: GATES.map(t => ({ ...t, open: false })),
     player: { x: START.x, y: START.y, ang: 0, fx: 1, fy: 0, anim: 0, moving: false, running: false, stepT: 0 },
@@ -743,12 +769,15 @@ function reset() {
 }
 const setMode = m => { S.mode = m; S.modeT = 0; };
 function start() { reset(); setMode('play'); Sound.siren(false); Sound.start(); }
+/* Intro samo rusza przed pierwszą szychtą, potem tylko na życzenie. */
+function playIntro() { reset(); Intro.cue(); setMode('intro'); }
+function begin() { let seen = false; try { seen = localStorage.getItem('guido.intro') === '1'; localStorage.setItem('guido.intro', '1'); } catch (e) {} if (S.mode === 'menu' && !seen) playIntro(); else start(); }
 function setPause(on) {
   if (on && S.mode === 'play') { setMode('pause'); Sound.siren(false); }
   else if (!on && S.mode === 'pause') { setMode('play'); Sound.siren(S.siren); }
 }
 function finish(won, reason) {
-  S.mini = S.hide = null; setMode(won ? 'won' : 'lost'); S.reason = reason; S.siren = false; Sound.siren(false); releaseAll();
+  S.mini = S.hide = S.aim = null; setMode(won ? 'won' : 'lost'); S.reason = reason; S.siren = false; Sound.siren(false); releaseAll();
   if (!won) { Sound.lose(); return; }
   Sound.win();
   try {
@@ -771,7 +800,8 @@ function slide(e, dx, dy) {                       // ruch po jednej osi, z podsu
   }
 }
 function updatePlayer(dt) {
-  const p = S.player, [ax, ay] = axis(); S.dark = !S.lamp && !litAt(p.x, p.y);
+  const p = S.player; let [ax, ay] = axis(); S.dark = !S.lamp && !litAt(p.x, p.y);
+  if (S.aim && S.aim.id === undefined) { if (ax || ay) S.aim.a += clamp(angDiff(S.aim.a, Math.atan2(ay, ax)), -9 * dt, 9 * dt); ax = ay = 0; if (!S.hide) p.ang += clamp(angDiff(p.ang, S.aim.a), -12 * dt, 12 * dt); }
   if (S.hide) { p.moving = p.running = false; if (!ax && !ay) S.hide.free = true; else if (S.hide.free) leaveHide(); return; }
   p.moving = !S.mini && (ax !== 0 || ay !== 0); p.running = p.moving && running();
   if (!p.moving) { p.anim = 0; p.stepT = 0; return; }
@@ -797,7 +827,7 @@ function updatePlayer(dt) {
 /* ---------- 9. WARTOWNICY I PSY ---------- */
 /* Przejeżdżająca kolejka zagłusza wszystko, co dzieje się blisko niej. */
 const drowned = (x, y) => S.train && Math.hypot(S.train.x - x, (S.train.y - y) * 1.4) < CFG.trainNoise;
-function noise(x, y, r) { if (drowned(x, y)) r *= .15; if (r > 30) S.rings.push({ x, y, r, t: 0 }); for (const g of S.guards) if (g.state !== ALARM && !g.stun && Math.hypot(g.x - x, g.y - y) < r) investigate(g, x, y, .4); }
+function noise(x, y, r, skip) { if (drowned(x, y)) r *= .15; if (r > 30) S.rings.push({ x, y, r, t: 0 }); for (const g of S.guards) if (g !== skip && g.state !== ALARM && !g.stun && Math.hypot(g.x - x, g.y - y) < r) investigate(g, x, y, .4); }
 function investigate(g, x, y, pause = .6) {
   if (g.state === PATROL) { Sound.huh(g); g.bubble = 0; g.wait = pause; }
   g.state = SUSPICIOUS; g.fix = -1; g.trail = 0; g.last.x = x; g.last.y = y; g.look = 0; g.path = null; g.repath = 0;
@@ -938,7 +968,7 @@ function startFinale() {
 }
 
 /* ---------- 10. MINIGRY ----------
-   Świat nie staje: warta i psy chodzą dalej, a błąd słychać. Każda szafa ma inną robotę, centrala jeszcze inną.
+   Przy maszynie świat zwalnia dwudziestokrotnie, ale błąd słychać, a w czasie pościgu nie da się pracować. Każda szafa ma inną robotę, centrala jeszcze inną.
    tasma:   refleks. Dwie szpule na zmianę: utnij taśmę, gdy znacznik mija ostrze.
    fala:    strojenie. Dopasuj swoją falę do podsłuchu wysokością i gęstością, potem spal obwód. Wzór powoli ucieka.
    kable:   wzrok. Prześledź żywy przewód przez splot i przetnij właściwy koniec.
@@ -956,7 +986,7 @@ function closeMini() { S.mini = null; S.target = null; S.progress = 0; }
 function slip(m) { const p = S.player; m.shake = .35; Sound.miss(); noise(p.x, p.y, MINI.noise); }
 const tapeWindow = m => MINI.window - m.hits * MINI.narrower;
 function newWave(m) { const f = m.f, v = m.v; do { m.f0 = rnd(1.8, 5); m.v0 = rnd(.35, .9); } while (Math.abs(m.f0 - f) < .9 || Math.abs(m.v0 - v) < .15); m.seed = rnd(0, 9); }
-const waveAim = m => [m.f0 + Math.sin(m.t * .7 + m.seed) * .28, m.v0 + Math.sin(m.t * .9 + m.seed * 2) * .07];
+const waveAim = m => [m.f0 + Math.sin(m.t * .5 + m.seed) * .28, m.v0 + Math.sin(m.t * .6 + m.seed * 2) * .07];
 const tuned = m => { const [f, v] = waveAim(m); return Math.abs(f - m.f) < MINI.dfreq && Math.abs(v - m.v) < MINI.damp; };
 function tangle(m) {                           // trzy przeploty: w każdym piętrze przewody zamieniają się miejscami
   m.levels = []; for (let l = 0; l < 2 + (m.hits > 0); l++) { const q = [0, 1, 2, 3, 4]; for (let i = 4; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [q[i], q[j]] = [q[j], q[i]]; } m.levels.push(q); }
@@ -966,7 +996,7 @@ function hit(m, ok) { const id = m.it.id; if (ok) { m.hits++; m.flash = .25; Sou
 function updateMini(it, press, dt) {
   const m = S.mini, [ax, ay] = axis(), still = !ax && !ay; m.t += dt; m.shake = Math.max(0, m.shake - dt); m.flash = Math.max(0, m.flash - dt); if (still) m.free = true;
   const leave = m.kind === 'tasma' ? !still : m.kind === 'ladunek' ? Math.abs(ay) > .6 && Math.abs(ay) > Math.abs(ax) : false;
-  if (!it || it.id !== m.it.id || (m.free && leave)) { Sound.close(); closeMini(); return; }
+  if (!it || it.id !== m.it.id || (m.free && leave)) { if (chased()) say('Widzą cię!', 'warta przerwała robotę, uciekaj'); Sound.close(); closeMini(); return; }
   if (m.kind === 'tasma') {
     m.a = angDiff(0, m.a - dt * (MINI.speed + m.hits * MINI.faster));             // kąt znacznika względem ostrza
     if (press) { const ok = Math.abs(m.a) < tapeWindow(m); hit(m, ok); if (ok) m.a = rnd(1.7, 3.1); }
@@ -991,7 +1021,7 @@ function updateMini(it, press, dt) {
 /* ---------- 10A. CELE I ZNAJDŹKI ---------- */
 const say = (title, info) => { S.toast = { title, info, t: 3.5 }; };
 function useItem(type) {
-  const p = S.player; if (S.mode !== 'play' || !S.bag[type]) return;
+  const p = S.player; if (S.mode !== 'play' || S.mini) return; if (!S.bag[type]) { Sound.pass(); return; }
   if (type === 'pyl') { clouds.push({ x: p.x, y: p.y, r: CFG.dustRadius, t: CFG.dustTime }); Sound.dust(); }
   else if (type === 'tabaka') {
     S.scent.length = 0; S.snuff.push({ x: p.x, y: p.y, t: CFG.snuffTime }); Sound.dust();
@@ -1000,26 +1030,49 @@ function useItem(type) {
     const a = Math.atan2(p.fy, p.fx), d = Math.max(0, Math.min(castGrid(p.x, p.y, a, 96) - 8, 96));
     S.lures.push({ x0: p.x, y0: p.y, x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: 0, rung: false }); Sound.toss();
   } else return;
-  S.bag[type]--;
+  S.bag[type]--; if (!S.bag[type]) { const n = USABLE.find(k => S.bag[k]); if (n) S.sel = n; }
+}
+function selectItem(k) { if (S.sel !== k) Sound.pass(); S.sel = k; }
+function cycleItem(d) { const own = USABLE.filter(k => S.bag[k]), L = own.length ? own : USABLE; selectItem(L[(L.indexOf(S.sel) + d + L.length) % L.length]); }
+/* Plecak zatrzymuje grę. Wybrana w nim rzecz trafia pod Q. */
+const PACK = Object.keys(ITEMS);
+function openPack(on) { if (on && S.mode === 'play' && !S.mini) { releaseAll(); S.pick = Math.max(0, PACK.indexOf(S.sel)); setMode('eq'); Sound.siren(false); Sound.open(); } else if (!on && S.mode === 'eq') { setMode('play'); Sound.siren(S.siren); Sound.close(); } }
+function pickPack(i) { S.pick = i; if (USABLE.includes(PACK[i])) selectItem(PACK[i]); else Sound.pass(); }
+function packKey(code) {
+  const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -2, KeyW: -2, ArrowDown: 2, KeyS: 2 }[code];
+  if (d) { const n = S.pick + d; if (n >= 0 && n < PACK.length) pickPack(n); } else if (/^Digit[1-3]$/.test(code)) pickPack(code[5] - 1);
+  else if (['Escape', 'Enter', 'Space', 'KeyI', 'Tab', 'KeyE', 'KeyP'].includes(code)) { S.press = false; openPack(false); }
+}
+/* Gwizd: echo odbija się w wybranym kierunku i tam idzie warta. Kto stoi tuż obok, usłyszy samego Tadka. */
+const echoSpot = a => { const p = S.player, d = Math.max(0, castGrid(p.x, p.y, a, CFG.whistleReach) - 8); return { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d }; };
+function aimWhistle(id) { const p = S.player; if (S.mode !== 'play' || S.mini) return; if (S.whistleT > 0) { Sound.pass(); return; } S.aim = { a: Math.atan2(p.fy, p.fx), id }; }
+function whistle() {
+  const p = S.player, q = S.aim && echoSpot(S.aim.a); S.aim = null; if (!q || S.mode !== 'play' || S.mini) return;
+  S.whistleT = CFG.whistleCool; Sound.whistle(); S.rings.push({ x: p.x, y: p.y, r: CFG.whistleNear, t: 0 }); let near = null, nd = drowned(p.x, p.y) ? 0 : CFG.whistleNear;
+  for (const g of S.guards) { const d = Math.hypot(g.x - p.x, g.y - p.y); if (g.state !== ALARM && !g.stun && d < nd) { nd = d; near = g; } }
+  if (near) investigate(near, p.x, p.y, .3);
+  S.lures.push({ x0: p.x, y0: p.y, x: q.x, y: q.y, t: 0, rung: false, echo: true, near });
+  if (!S.told.whistle) { S.told.whistle = true; say('Gwizd', near ? 'ten obok wie, skąd gwiżdżesz' : 'warta idzie tam, skąd wraca echo'); }
 }
 function updateItems(dt) {
   const p = S.player;
   if (!S.toast) for (const f of FACTS) if (!S.facts.includes(f) && Math.hypot(f.x * T + 8 - p.x, f.y * T + 8 - p.y) < 26) { S.facts.push(f); say(f.title, f.info); S.toast.t = 6; S.toast.fact = true; Sound.fact(); break; }
-  S.loot = S.loot.filter(l => { if (Math.hypot(l.x - p.x, l.y - p.y) > 12) return true; S.bag[l.type]++; say(ITEMS[l.type].name, ITEMS[l.type].info); Sound.token(); return false; });
+  S.loot = S.loot.filter(l => { if (Math.hypot(l.x - p.x, l.y - p.y) > 12) return true; S.bag[l.type]++; if (USABLE.includes(l.type) && !S.bag[S.sel]) S.sel = l.type; say(ITEMS[l.type].name + (S.sel === l.type ? ' [Q]' : ''), ITEMS[l.type].info); Sound.token(); return false; });
   for (let i = clouds.length; i--;) if ((clouds[i].t -= dt) <= 0) clouds.splice(i, 1);
   for (const s of S.snuff) { s.t -= dt; for (const g of S.guards) if (g.kind === 'pies' && !g.stun && g.trailCd < 1 && Math.hypot(g.x - s.x, g.y - s.y) < 26) { g.stun = 3; g.trail = 0; g.trailCd = 8; } }
   S.snuff = S.snuff.filter(s => s.t > 0);
-  for (const l of S.lures) { l.t += dt; if (l.t > .45 && !l.rung) { l.rung = true; Sound.clank(l.x, l.y); noise(l.x, l.y, CFG.lureRange); } }
-  S.lures = S.lures.filter(l => l.t < 5);
+  for (const l of S.lures) { l.t += dt; if (l.t > .45 && !l.rung) { l.rung = true; if (l.echo) { Sound.echo(l.x, l.y); noise(l.x, l.y, CFG.whistleRange, l.near); } else { Sound.clank(l.x, l.y); noise(l.x, l.y, CFG.lureRange); } } }
+  S.lures = S.lures.filter(l => l.t < (l.echo ? .6 : 5)); S.whistleT = Math.max(0, S.whistleT - dt);
   while (S.scent.length && S.time - S.scent[0].t > CFG.scentLife + 8) S.scent.shift();
-  S.grace = Math.max(0, S.grace - dt); if (S.toast && (S.toast.t -= dt) <= 0) S.toast = null;
-}
+  S.grace = Math.max(0, S.grace - dt);}
+const chased = () => S.guards.some(g => g.state === ALARM);
 const hacked = () => S.terminals.filter(t => t.done).length;
 function interaction() {
   const p = S.player, near = (x, y, r) => Math.hypot(p.x - x, p.y - y) < r;
-  for (const t of S.terminals) if (!t.done && near(t.x, t.y, CFG.reach)) return { id: t, x: t.x, y: t.y, label: ['[E] odetnij zasilanie', '[E] zewrzyj nadajnik', '[E] rozetnij taśmy'][S.terminals.indexOf(t)] };
+  for (const t of S.terminals) if (!t.done && near(t.x, t.y, CFG.reach)) return chased() ? { label: 'Najpierw zgub pościg' } : { id: t, x: t.x, y: t.y, label: ['[E] odetnij zasilanie', '[E] zewrzyj nadajnik', '[E] rozetnij taśmy'][S.terminals.indexOf(t)] };
   if (!S.planted && near(GEN.x, GEN.y, CFG.reach + 10)) {
     if (hacked() < 3) return { label: 'Najpierw zniszcz 3 szafy podsłuchu' };
+    if (chased()) return { label: 'Najpierw zgub pościg' };
     return { id: 'gen', x: GEN.x, y: GEN.y, label: '[E] załóż ładunek' };
   }
   if (S.hide) return { label: '[E] wyjdź z kryjówki', act: leaveHide };
@@ -1070,21 +1123,140 @@ function updateFx(dt) {
 }
 function update(dt) {
   S.clock += dt; S.modeT += dt; Sound.ambient(dt);
-  if (S.mode === 'pause') return;
+  if (S.mode === 'intro') { Intro.update(); return; }
+  if (S.mode === 'pause' || S.mode === 'eq') return;
   updateFx(dt);
   if (S.mode !== 'play') return;
+  const real = dt; if (S.mini) dt *= CFG.workTime;      // robota przy maszynie prawie zatrzymuje świat
+  if (S.toast && (S.toast.t -= real) <= 0) S.toast = null;
   S.time += dt;
-  updatePlayer(dt);
+  updatePlayer(real);
   for (const g of S.guards) {
     const foot = g.anim * 2 | 0; updateGuard(g, dt); if (S.mode !== 'play') return;
     if ((g.anim * 2 | 0) !== foot) { Sound.guardStep(g); if (g.kind === 'pies' && (foot & 3) === 0) g.trail ? Sound.sniff(g) : Sound.pant(g); }
   }
-  updateItems(dt); updateMine(dt); updateObjectives(dt); if (S.mode !== 'play') return;
+  updateItems(dt); updateMine(dt); updateObjectives(real); if (S.mode !== 'play') return;
   const siren = S.guards.some(g => g.state === ALARM); if (siren !== S.siren) { S.siren = siren; Sound.siren(siren); }
   let level = 0; for (const g of S.guards) level = Math.max(level, g.state === SUSPICIOUS ? Math.max(g.detect, .4) : g.detect);
-  S.alert += clamp(level - S.alert, -dt * .6, dt * 4);
-  moveCamera(1 - Math.exp(-dt * 7));
+  S.alert += clamp(level - S.alert, -real * .6, real * 4);
+  moveCamera(1 - Math.exp(-real * 7));
 }
+
+/* ---------- 10B. INTRO ----------
+   Cztery ujęcia rysowane tym samym sposobem co gra. Tła powstają dopiero przy pierwszym pokazie. */
+const Intro = (() => {
+  const W = 860, H = 240, MID = W / 2, LEN = [5.6, 7.4, 6, 7], END = LEN.reduce((a, b) => a + b);
+  let A0 = null, scene, sg, lit, lg;
+  const paint = (w, h, fn) => { const P = new Paint(w, h); P.raw = RAW; fn(P); return P.canvas(); };
+  const brick = (P, x, y, w, h, l = 2.4) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const row = j / 6 | 0, u = i + (row & 1) * 7, joint = j % 6 === 5 || u % 14 === 13; P.put(x + i, y + j, joint ? M.coal : M.brick, joint ? 1 : l + (hash(u / 14 | 0, row, 401) - .5) * 1.4 + (j % 6 === 0 ? .6 : 0) - fbm((x + i) / 30, (y + j) / 30, 402) * 1.2); } };
+  const beam = (P, x0, y0, x1, y1, w, R, l) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) for (let k = 0; k < w; k++) { const t = i / n, dx = Math.abs(y1 - y0) > Math.abs(x1 - x0); P.put(lerp(x0, x1, t) + (dx ? k : 0), lerp(y0, y1, t) + (dx ? 0 : k), R, l + (k === 0 ? 1.2 : k === w - 1 ? -1.4 : 0)); } };
+  const wheel = f => paint(64, 64, P => { for (let a = 0; a < 200; a++) { const q = a / 200 * TAU; for (const [r, l] of [[29, 3.6], [28, 2.4], [27, 1.2], [6, 3]]) P.put(32 + Math.cos(q) * r, 32 + Math.sin(q) * r, M.iron, l); } for (let s = 0; s < 8; s++) { const q = (s + f / 4) / 8 * TAU; for (let r = 5; r < 27; r++) P.put(32 + Math.cos(q) * r, 32 + Math.sin(q) * r, M.iron, 2.6); } P.ball(32, 32, 4, M.iron, 1); });
+  const reel = f => paint(76, 76, P => { P.disc(38, 38, 35, 35, M.iron, 4); P.disc(38, 38, 33, 33, M.iron, 2.6); P.disc(38, 38, 30, 30, M.fur, 1.8, 1); for (let r = 14; r < 30; r += 3) for (let a = 0; a < 160; a++) P.put(38 + Math.cos(a / 160 * TAU) * r, 38 + Math.sin(a / 160 * TAU) * r, M.fur, 2.8); P.disc(38, 38, 12, 12, M.iron, 4.4); for (let s = 0; s < 3; s++) { const q = (s + f / 6) / 3 * TAU; for (let r = 5; r < 34; r++) for (let k = -3; k <= 3; k++) if (r > 12 || Math.abs(k) < 3) P.put(38 + Math.cos(q) * r - Math.sin(q) * k, 38 + Math.sin(q) * r + Math.cos(q) * k, r < 12 ? M.coal : M.iron, r < 12 ? .6 : 4.6 - Math.abs(k) * .5); } P.ball(38, 38, 4, M.brass, 1.4); });
+  function build() {
+    scene = makeCanvas(W, H); sg = scene.getContext('2d'); lit = makeCanvas(W / 2, H / 2); lg = lit.getContext('2d');
+    const G = 196;                              // poziom gruntu na powierzchni
+    const surface = paint(W, H, P => {
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) P.put(x, y, M.navy, .4 + y / H * 2.1 + (fbm(x / 90, y / 26, 411) - .5) * 1.8, .9);
+      for (let i = 0; i < 9; i++) { const x = i * 104 - 20 + hash(i, 1, 412) * 40 | 0, h = 26 + hash(i, 2, 412) * 34 | 0; P.rect(x, G - h, 84, h, M.coal, 1.1, .6); for (let k = 0; k < 6; k++) if (hash(i, k, 413) > .55) P.rect(x + 8 + k * 12, G - h + 10 + (k & 1) * 10, 4, 5, M.glow, .6); }
+      brick(P, 60, 40, 20, G - 40, 1.4); brick(P, 57, 36, 26, 6, 2);                      // komin
+      brick(P, 88, 112, 200, G - 112); P.rect(82, 106, 212, 7, M.iron, 2.4, 1);            // maszynownia
+      for (let k = 0; k < 6; k++) { const x = 102 + k * 31; for (let j = 0; j < 40; j++) for (let i = 0; i < 17; i++) if (j > 8 || Math.hypot(i - 8, j - 8) < 8.6) P.put(x + i, 130 + j, i % 6 === 5 || j % 10 === 9 ? M.coal : M.glow, i % 6 === 5 || j % 10 === 9 ? .5 : k === 2 || k === 4 ? 2 + (40 - j) / 30 : .2); }
+      const X = MID + 20, top = 52;                                                    // wieża wyciągowa
+      for (const s of [-1, 1]) { beam(P, X + s * 12, top, X + s * 40, G, 6, M.rust, 2.4); beam(P, X + s * 10, top, X + s * 16, G, 4, M.iron, 2.2); }
+      beam(P, X - 14, top + 6, X - 128, G, 6, M.rust, 2.2); beam(P, X - 14, top + 26, X - 104, G, 4, M.rust, 1.7);
+      for (let k = 0; k < 6; k++) { const y0 = top + 18 + k * 22, w0 = 14 + k * 4, w1 = 18 + k * 4; beam(P, X - w0, y0, X + w0, y0, 3, M.iron, 2.6); beam(P, X - w0, y0, X + w1, y0 + 22, 2, M.iron, 1.8); beam(P, X + w0, y0, X - w1, y0 + 22, 2, M.iron, 1.8); }
+      P.plate(X - 34, top - 4, 68, 7, M.iron, 3); for (let i = -32; i < 34; i += 8) P.rect(X + i, top - 14, 1, 10, M.iron, 2.6); P.rect(X - 34, top - 15, 68, 1, M.iron, 3);
+      P.cable(X - 44, top - 40, 200, 108, 5, M.coal, 0);
+      brick(P, X + 96, 142, 80, G - 142, 2.8); P.rect(X + 90, 136, 92, 7, M.iron, 3, 1); P.rect(X + 106, 154, 22, 17, M.coal, .4); P.rect(X + 108, 156, 18, 13, M.glow, 2.4); P.rect(X + 116, 156, 1, 13, M.coal, .5); P.plate(X + 142, 152, 22, G - 152, M.wood, 2.4);     // wartownia
+      for (let x = 0; x < W; x++) for (let y = G; y < H; y++) { const row = (y - G) / 5 | 0, u = x + (row & 1) * 6, e = u % 12 === 11 || (y - G) % 5 === 4; P.put(x, y, e ? M.coal : M.stone, e ? .7 : 1.7 + hash(u / 12 | 0, row, 414) * 1.4 + ((y - G) % 5 === 0 ? .7 : 0)); }
+      for (let i = 0; i < 260; i++) { const x = hash(i, 1, 415) * W, y = G + hash(i, 2, 415) * 44; P.disc(x | 0, y | 0, 2 + hash(i, 3, 415) * 9 | 0, 1, M.cream, 3 + hash(i, 4, 415)); }       // śnieg
+      for (const [x, y, w] of [[82, 105, 212], [X + 90, 135, 92], [X - 34, top - 6, 68]]) for (let i = 0; i < w; i++) P.rect(x + i, y - (hash(i >> 2, y, 416) * 2 | 0), 1, 2, M.cream, 4.4);
+    });
+    const gate = paint(W, H, P => {
+      brick(P, 0, 0, W, H, 2); for (let x = 0; x < W; x++) for (let y = 206; y < H; y++) P.put(x, y, M.stone, 1.6 + fbm(x / 14, y / 5, 421) * 1.8 + (y === 206 ? 1.5 : 0));
+      P.pipeH(0, W, 24, 5, M.glaze); for (let x = 30; x < W; x += 130) P.plate(x, 15, 9, 19, M.rust, 3);
+      P.rect(MID - 58, 46, 116, 160, M.coal, .3); for (const s of [0, 1]) for (let i = 0; i < 6; i++) P.pipeV(MID - 50 + s * 54 + i * 9, 50, 205, 2, M.iron); for (const y of [60, 118, 186]) P.plate(MID - 56, y, 112, 7, M.rust, 2.8); P.plate(MID - 64, 40, 128, 9, M.iron, 3.2); for (const x of [MID - 65, MID + 56]) P.plate(x, 40, 9, 166, M.iron, 3);
+      P.rect(MID - 9, 66, 18, 8, M.iron, 2.4); P.ball(MID, 80, 8, M.glow, 2);
+      P.cable(0, 40, MID - 60, 52, 14, M.coal, 1); P.cable(MID + 60, 52, W, 36, 16, M.coal, 1);
+    });
+    const shaft = paint(W, 240, P => {           // powtarza się w pionie
+      for (let y = 0; y < 240; y++) for (let x = 0; x < W; x++) { const s = Math.abs(x - MID), n = fbm(x / 22 + 9, Math.sin(y / 240 * TAU) * 2.2 + 5, 431) + fbm(x / 9, Math.cos(y / 240 * TAU) * 5 + 9, 432) * .5; P.put(x, y, n > .98 ? M.coal : M.rock, s < 120 ? .5 + n * 1.2 : 1 + n * 2.8); }
+      for (const y of [0, 120]) { P.plate(0, y + 8, W, 9, M.rust, 2.6); for (let x = 20; x < W; x += 40) P.ball(x, y + 12, 2, M.iron, 1.6); }
+      for (const s of [-1, 1]) { P.pipeV(MID + s * 118, 0, 240, 5, M.iron); P.pipeV(MID + s * 150, 0, 240, 6, M.glaze); for (const y of [40, 160]) P.plate(MID + s * 150 - 9, y, 18, 7, M.rust, 3); }
+    });
+    const cage = paint(180, 230, P => {
+      for (const x of [0, 170]) P.plate(x, 12, 10, 212, M.rust, 3); P.plate(0, 6, 180, 12, M.iron, 3.4); P.plate(0, 214, 180, 14, M.iron, 3.2); for (let i = 10; i < 170; i++) for (let j = 0; j < 6; j++) P.put(i, 218 + j, ((i + j) >> 3) & 1 ? M.brass : M.coal, ((i + j) >> 3) & 1 ? 3.6 : .6);
+      for (let i = 10; i < 170; i++) for (let j = 128; j < 214; j++) if (((i + j) % 12 < 2) || ((i - j + 600) % 12 < 2)) P.put(i, j, M.iron, 1.7); P.plate(10, 124, 160, 5, M.iron, 3); P.rect(88, 0, 4, 8, M.iron, 3);
+    });
+    const tapes = paint(W, H, P => {
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) P.put(x, y, M.rock, 1 + fbm(x / 20, y / 16, 441) * 2);
+      for (let k = -2; k < 3; k++) { const x = MID - 84 + k * 176; P.rect(x - 3, 8, 174, 232, M.coal, 0); P.plate(x, 10, 168, 230, M.olive, 2.6, 1.2); P.rect(x + 6, 18, 156, 84, M.coal, .9, .8); for (const [i, j] of [[3, 13], [162, 13], [3, 232], [162, 232]]) P.ball(x + i, j, 1.8, M.iron, 1.4);
+        P.plate(x + 72, 84, 24, 14, M.iron, 3.2); P.rect(x + 8, 110, 74, 40, M.coal, .2); P.frame(x + 7, 109, 76, 42, M.iron, 3); for (let i = 0; i < 9; i++) P.ball(x + 94 + i % 5 * 15, 118 + (i / 5 | 0) * 18, 4, M.black, 1.8); for (let i = 0; i < 9; i++) P.rect(x + 10, 162 + i * 7, 148, 2, M.coal, .2); }
+    });
+    const big = (make, ang, K, f = null) => renderModel(make(f), ang, K);
+    A0 = { G, surface, gate, shaft, cage, tapes, wheels: [0, 1, 2, 3].map(wheel), reels: [0, 1, 2, 3, 4, 5].map(reel),
+      guard: big(wartownik, 2.45, 3), tadek: big(tadek('run'), .62, 3), rider: big(tadek('run'), 1.25, 2), back: big(tadek('run'), -1.15, 3) };
+  }
+  /* Światło ujęcia: ciemne tło i kilka miękkich plam, mnożone przez obraz. */
+  function shine(ambient, list) {
+    lg.globalCompositeOperation = 'source-over'; lg.fillStyle = ambient; lg.fillRect(0, 0, W / 2, H / 2); lg.globalCompositeOperation = 'lighter';
+    for (const [x, y, r, c, a] of list) { const q = lg.createRadialGradient(x / 2, y / 2, 0, x / 2, y / 2, r / 2); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(.45, `rgba(${c},${a * .45})`); q.addColorStop(1, `rgba(${c},0)`); lg.fillStyle = q; lg.fillRect(0, 0, W / 2, H / 2); }
+    sg.globalCompositeOperation = 'multiply'; sg.imageSmoothingEnabled = true; sg.drawImage(lit, 0, 0, W, H); sg.globalCompositeOperation = 'source-over'; sg.imageSmoothingEnabled = false;
+  }
+  const WARM = '255,190,110', COLD = '110,140,220', GREEN = '90,230,150';
+  const halo = (x, y, r, c, a) => { const q = sg.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); sg.fillStyle = q; sg.fillRect(x - r, y - r, r * 2, r * 2); };
+  const DRAWS = [
+    t => {                                      // 1: kopalnia nocą
+      const G = A0.G, X = MID + 20, x = MID - 150 + t * 34, f = (t * 1.7 % 1) * FRAMES | 0; sg.drawImage(A0.surface, 0, 0); for (const s of [-1, 1]) sg.drawImage(A0.wheels[s < 0 ? (t * 9 | 0) % 4 : 3 - (t * 9 | 0) % 4], X - 32 + s * 17, 4);
+      sg.drawImage(SHEETS.wartownik[3][FRAMES], X + 72 - FX, G + 20 - FY); sg.drawImage(SHEETS.run[0][f], x - FX, G + 26 - FY);
+      shine('rgb(56,66,104)', [[190, 150, 130, WARM, .8], [X + 117, 164, 110, WARM, .95], [X, 40, 120, COLD, .5], [x + 14, G - 14, 60, WARM, .55], [X, G - 20, 150, WARM, .3]]);
+      halo(X + 117, 163, 40, WARM, .25); halo(x + 9, G - 19, 12, '255,230,170', .5);
+      for (let i = 0; i < 130; i++) { const v = 14 + hash(i, 3, 451) * 26, sx = (hash(i, 1, 451) * W + Math.sin(t + i) * 5 - t * 9 + W * 9) % W, sy = (hash(i, 2, 451) * H + t * v) % H; px(sg, v > 28 ? '#dfe6f2' : '#8f9bb8', sx | 0, sy | 0, v > 32 ? 2 : 1, v > 32 ? 2 : 1); }
+    },
+    t => {                                      // 2: brama i strażnik
+      const br = Math.sin(t * 1.8) > 0 ? 1 : 0; sg.drawImage(A0.gate, 0, 0); sg.drawImage(A0.guard, MID + 88 - 126, 222 - 234 + br); sg.drawImage(A0.tadek, MID - 92 - 126, 224 - 234 + (Math.sin(t * 1.5 + 1) > 0 ? 1 : 0));
+      shine('rgb(34,36,52)', [[MID, 80, 210, WARM, .95], [MID + 40, 150, 120, '255,220,160', .5], [MID - 60, 60, 90, WARM, .3]]); halo(MID, 80, 46, WARM, .35);
+    },
+    t => {                                      // 3: zjazd szolą
+      const y = t * 150 % 240, sh = calm ? 0 : Math.round(Math.sin(t * 23) * .8); sg.drawImage(A0.shaft, 0, -y); sg.drawImage(A0.shaft, 0, 240 - y); px(sg, '#0a0a0d', MID - 2, 0, 4, 10); const lampY = 300 - (t * 150 % 360);
+      for (const s of [-1, 1]) { px(sg, '#2a2d33', MID + s * 136 - 5, lampY - 9, 10, 4); px(sg, '#ffe6ae', MID + s * 136 - 3, lampY - 5, 6, 9); }
+      sg.drawImage(A0.rider, MID - 84, 206 - 156 + sh); sg.drawImage(A0.cage, MID - 90, 6 + sh);
+      shine('rgb(26,28,40)', [[MID - 136, lampY, 150, WARM, .9], [MID + 136, lampY, 150, WARM, .9], [MID + 6, 130, 110, '255,225,170', .85]]); for (const s of [-1, 1]) halo(MID + s * 136, lampY, 26, WARM, .5); halo(MID + 6, 127, 14, '255,235,190', .5);
+    },
+    t => {                                      // 4: podsłuch
+      const on = clamp((t - .9) * 3, 0, 1); sg.drawImage(A0.tapes, 0, 0);
+      for (let k = -2; k < 3; k++) { const x = MID - 84 + k * 176; for (const s of [0, 1]) sg.drawImage(A0.reels[(t * 7 + k + 9 | 0) % 6], x + 6 + s * 80, 20); for (let i = 0; i < 70; i++) { const a = Math.sin(i * .5 + t * 9 + k) * Math.sin(i * .13 + t * 2.1 + k * 2) * 13; px(sg, '#86e8b4', x + 10 + i, 130 + a | 0, 1, 2); } for (let i = 0; i < 4; i++) px(sg, i & 1 ? '#ff7048' : '#86e8b4', x + 94 + i * 16, 146, 5, 3); }
+      sg.drawImage(A0.back, MID + 14 - 126, 250 - 234 + (Math.sin(t * 1.5) > 0 ? 1 : 0));
+      shine('rgb(20,26,32)', [[MID - 60, 130, 190, GREEN, .5], [MID - 236, 130, 130, GREEN, .35], [MID + 120, 130, 130, GREEN, .35], [MID - 10, 74, 170, '255,220,165', .85 * on]]); 
+    },
+  ];
+  const SAY = [
+    [[.6, 5.2, 'Zabrze, zima, lata 80.', 'Kopalnia Guido, nocna szychta.']],
+    [[.5, 2.5, 'Wartownik', 'Stój! Kto wzywał elektryka?'], [2.7, 5, 'Tadek', 'Na trzysta dwudziestym światło siadło.'], [5.2, 7, 'Wartownik', 'Znowu? No to zjeżdżaj. Szczęść Boże.']],
+    [[.4, 5.6, 'Kurier Tadek Lis nie jest elektrykiem.', 'Na poziomie 320 ktoś podsłuchuje pół Śląska.']],
+    [[.5, 3.2, 'Trzy szafy, jedna centrala.', 'Do rana ma tu być cisza.'], [3.5, 7, '', '']],
+  ];
+  const at = t => { let i = 0; while (i < 3 && t >= LEN[i]) t -= LEN[i++]; return [i, t]; };
+  function draw(g, time) {
+    if (!A0) build(); const [i, t] = at(time), w = UW(), h = UH(), k = h < 300 ? .5 : w > W || h - 64 > 480 ? Math.max(1, Math.floor(Math.min((h - 60) / H, w / 380))) : 1, y = Math.round((h - H * k) / 2 - (h > 300 ? 14 : 10));
+    DRAWS[i](t); g.fillStyle = '#050508'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.drawImage(scene, Math.round(w / 2 - MID * k), y, W * k, H * k);
+    const fade = Math.max(0, 1 - t / .5, 1 - (LEN[i] - t) / .5); if (fade > 0) { g.globalAlpha = fade; px(g, '#050508', 0, 0, w, h); g.globalAlpha = 1; }
+    const base = Math.min(y + H * k + 10, h - 42);
+    for (const [a, b, who, line] of SAY[i]) if (t >= a && t < b) {
+      g.globalAlpha = clamp(Math.min((t - a) * 4, (b - t) * 4), 0, 1);
+      if (!line) { const o = g.globalAlpha; g.globalAlpha = o * .72; px(g, '#050508', 0, y + H * k / 2 - 34 | 0, w, 70); g.globalAlpha = o; text(g, 'Lis pod ziemią', w / 2, y + H * k / 2 - 14, '#f28538', .5, w > 330 ? 3 : 2, C.ink); text(g, 'Szychta w kopalni Guido', w / 2, y + H * k / 2 + 18, C.brassHi, .5, 1, C.ink); }
+      else { const pw = Math.max(textWidth(who), textWidth(line)) + 24; panel(g, Math.round((w - pw) / 2), base, pw, 36); text(g, who, w / 2, base + 8, i === 1 ? (who === 'Tadek' ? C.mint : C.brassHi) : C.cream, .5); text(g, line, w / 2, base + 21, C.cream, .5); }
+      g.globalAlpha = 1;
+    }
+    if (i === 2) { const d = Math.min(320, Math.round(t / (LEN[2] - .8) * 320)); text(g, `${d} m`, w / 2, y + 28, C.brassHi, .5, 2, C.ink); }
+    text(g, touch.used ? 'Dotknij: pomiń' : '[Enter] pomiń', w - 8, 8, C.dim, 1, 1, C.ink);
+  }
+  /* Dźwięki ujęć: czas w sekundach i co ma zabrzmieć. */
+  const CUES = [...[.4, .9, 1.4, 1.9, 2.4, 2.9, 3.4, 3.9, 4.4, 4.9].map(t => [t, () => Sound.step(true)]), [5.9, () => Sound.talk(false)], [8.3, () => Sound.talk(true)], [10.8, () => Sound.talk(false)], [12.4, () => Sound.gate()], [13.1, () => Sound.winch()], [18.4, () => Sound.gate()], [19.8, () => Sound.lamp(S.player.x, S.player.y)], [22.5, () => Sound.fact()]];
+  let next = 0; const cue = () => { next = 0; };
+  function update() { while (next < CUES.length && S.modeT > CUES[next][0]) CUES[next++][1](); if (S.modeT >= END) start(); }
+  return { draw, END, LEN, at, cue, update };
+})();
 
 /* ---------- 11. RENDER ŚWIATA ----------
    Świat ma dwa piksele na jednostkę (kafel 16 jednostek to 32 piksele). Światła świecą równo: nic nie miga i nie drży. */
@@ -1215,7 +1387,7 @@ function resize() {
 }
 /* Gdy telefon nie nadąża, shader liczy mniej pikseli, a w ostateczności przejmuje światło 2D. */
 let glQ = 1, slow = 0, seen = 0;
-function pace(ms) { if (!GL || !GL.ok || document.hidden || ms > 250) return; slow += (ms - slow) * .03; if (++seen < 150 || slow < 24) return; seen = 0; slow = 16; if (glQ > .5) { glQ = .5; resize(); } else { GL.ok = false; GL.cv.remove(); } }
+function pace(ms) { if (S.mode === 'intro' || !GL || !GL.ok || document.hidden || ms > 250) return; slow += (ms - slow) * .03; if (++seen < 150 || slow < 24) return; seen = 0; slow = 16; if (glQ > .5) { glQ = .5; resize(); } else { GL.ok = false; GL.cv.remove(); } }
 const lowScreen = () => VH / UI < 240;
 function moveCamera(k) {
   const fit = (v, view, size, a, b) => view >= size ? (size - view) / 2 : clamp(v - view / 2, -a, size - view + b), p = S.player, side = S.mini && lowScreen() ? VW / 2 - 52 * UI : 0;      // na niskim ekranie robi miejsce na panel minigry
@@ -1260,7 +1432,7 @@ function renderWorld() {
   if (S.ghost) DRAW.push([S.ghost.y, () => { const q = S.ghost, k = Math.min(1, q.t, (6 - q.t)); g.globalAlpha = Math.max(0, k * .7); put(g, GHOST, q.x - 10, q.y - 27); g.globalAlpha = 1; }]);
   if (!S.token) DRAW.push([TOKEN.y, () => pickup(g, 'key', TOKEN.x, TOKEN.y)]);
   for (const l of S.loot) if (onScreen(l.x, l.y, 30)) DRAW.push([l.y, () => pickup(g, l.type, l.x, l.y)]);
-  for (const l of S.lures) DRAW.push([l.y0 + 2, () => { const k = Math.min(1, l.t / .45); stamp(g, ICONS.nakretka, lerp(l.x0, l.x, k), lerp(l.y0, l.y, k) - Math.sin(k * Math.PI) * 17); }]);
+  for (const l of S.lures) if (!l.echo) DRAW.push([l.y0 + 2, () => { const k = Math.min(1, l.t / .45); stamp(g, ICONS.nakretka, lerp(l.x0, l.x, k), lerp(l.y0, l.y, k) - Math.sin(k * Math.PI) * 17); }]);
   if (S.hide) { const h = S.hide.h, bl = t % 3 < .15; DRAW.push([h.y + 9, () => { if (h.locker) { px(g, LINE, h.x - 6, h.y - 17, 5, 3); if (!bl) { px(g, '#efe0bd', h.x - 5, h.y - 16, 1, 1); px(g, '#efe0bd', h.x - 3, h.y - 16, 1, 1); } } else { const x = h.x | 0, y = h.y | 0; px(g, LINE, x - 6, y - 13, 12, 5); px(g, '#377a4f', x - 5, y - 12, 10, 3); px(g, '#549a6c', x - 4, y - 12, 7, 1); px(g, '#c98260', x - 4, y - 9, 8, 2); if (!bl) { px(g, LINE, x - 2, y - 9, 1, 2); px(g, LINE, x + 2, y - 9, 1, 2); } } }]); } else DRAW.push([p.y, () => { g.globalAlpha = S.grace > 0 ? .7 : 1; const w = S.target && !p.moving; if (w) { p.ang += clamp(angDiff(p.ang, Math.atan2(S.at.y - p.y, S.at.x - p.x)), -.3, .3); p.anim = t * 1.6; } drawFigure(g, p, w ? SHEETS.work : p.running ? SHEETS.run : SHEETS.sneak, w); g.globalAlpha = 1; }]);
   for (const e of S.guards) if (onScreen(e.x, e.y, 60)) DRAW.push([e.y, () => drawFigure(g, e, SHEETS[e.kind])]);
   DRAW.sort((a, b) => a[0] - b[0]); for (const q of DRAW) q[1]();
@@ -1305,12 +1477,12 @@ function renderWorld() {
 function pickup(g, type, x, y) { shade(g, x, y + 4, 5); glowAt(g, GLOW.gold, x, y - 1); stamp(g, ICONS[type], x, y - 1); }
 
 /* ---------- 12. HUD (współrzędne UW x UH) ---------- */
-const QUICK_ITEMS = Object.values(QUICK);
 const fmt = t => `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`;
 const UW = () => VW / UI, UH = () => VH / UI;
 function panel(g, x, y, w, h) { px(g, C.ink, x, y, w, h); px(g, '#887898', x + 1, y + 1, w - 2, h - 2); px(g, '#08080c', x + 2, y + 2, w - 4, h - 4); }
 function drawHud(g) {
   const W = UW(), H = UH(), t = S.clock, p = S.player, hx = (p.x * 2 - S.cam.x) / UI, hy = (p.y * 2 - S.cam.y) / UI;
+  if (S.mini) { g.globalAlpha = .42; px(g, '#05070d', 0, 0, W, H); g.globalAlpha = 1; }      // świat przygasa, gdy czas zwalnia
   if (H < 240) {                               // telefon poziomo: tylko stan i najbliższy cel
     const st = S.siren ? ['Wykryty', C.coral] : S.guards.some(q => q.state === SUSPICIOUS) ? ['Podejrzenie', '#ffb04a'] : S.hide ? ['W kryjówce', C.mint] : S.dark ? ['W mroku', '#8fb4ff'] : S.lamp ? ['Świecisz', C.brassHi] : ['W świetle', C.brassHi], goal = S.planted ? 'Uciekaj do szoli' : hacked() < 3 ? `Szafy podsłuchu ${hacked()}/3` : S.token ? 'Ładunek w centrali' : 'Znajdź klucz do krat';
     g.globalAlpha = hx < 150 && hy < 60 ? .5 : .93; panel(g, 6, 6, textWidth(goal) + 18, 33); text(g, st[0], 15, 13, st[1]); text(g, goal, 15, 25, C.cream); g.globalAlpha = 1;
@@ -1324,27 +1496,31 @@ function drawHud(g) {
   const a = Math.PI * (.8 + 1.4 * clamp(S.alert, 0, 1)); for (let i = 0; i < 12; i++) px(g, C.ink, Math.round(x + Math.cos(a) * i) - 1, Math.round(y + Math.sin(a) * i) - 1, 2, 2);
   text(g, 'Alarm', x + 1, 54, C.cream, .5, 1, C.ink); if (H < 240) text(g, fmt(S.time), W - 58, 12, C.dim, 1, 1, C.ink); else if (W > 300) { g.globalAlpha = .6; px(g, C.ink, W - 128, 6, 74, 38); g.globalAlpha = 1; text(g, 'Guido', W - 58, 10, C.cream, 1, 1, C.ink); text(g, 'Poziom 320', W - 58, 22, C.dim, 1, 1, C.ink); text(g, fmt(S.time), W - 58, 34, C.dim, 1, 1, C.ink); }
   if (Sound.muted) text(g, 'Cisza [M]', W - 8, 68, C.dim, 1, 1, C.ink);
-  const own = [['key', S.token ? 1 : 0, ''], ...Object.keys(ITEMS).map(k => [k, S.bag[k], { pyl: 'Q', nakretka: 'F', tabaka: 'T' }[k] || ''])].filter(q => q[1] > 0 && !(touch.used && QUICK_ITEMS.includes(q[0])));
-  own.forEach(([k, n, key], i) => { const X = 8 + i * 27, Y = !touch.used ? H - 32 : H < 240 ? 43 : 98; panel(g, X, Y, 24, 24); drawIcon(g, k, X + 12, Y + 12); if (key) { text(g, key, X + 3, Y - 8, C.brassHi, 0, 1, C.ink); if (n > 1) text(g, String(n), X + 22, Y - 8, C.cream, 1, 1, C.ink); } });
+  const row = slotRow(), slot = (i, k, n, on) => { const X = row.x + i * row.step, Y = row.y; panel(g, X, Y, 24, 24); if (on) { px(g, C.brassHi, X + 1, Y + 1, 22, 1); px(g, C.brassHi, X + 1, Y + 22, 22, 1); px(g, C.brassHi, X + 1, Y + 1, 1, 22); px(g, C.brassHi, X + 22, Y + 1, 1, 22); } g.globalAlpha = n ? 1 : .28; drawIcon(g, k, X + 12, Y + 12); g.globalAlpha = 1; if (n > 1) text(g, String(n), X + 21, Y + 16, C.cream, 1, 1, C.ink); return [X, Y]; };
+  if (!S.mini) {
+    USABLE.forEach((k, i) => { const on = S.sel === k, [X, Y] = slot(i, k, S.bag[k], on); if (!touch.used) text(g, on ? 'Q' : String(i + 1), X + 12, Y - 8, on ? C.brassHi : C.dim, .5, 1, C.ink); });
+    let i = 3; if (!touch.used) { const [X, Y] = slot(i++, 'gwizd', S.whistleT > 0 ? 0 : 1); text(g, 'F', X + 12, Y - 8, S.whistleT > 0 ? C.dim : C.brassHi, .5, 1, C.ink); if (S.whistleT > 0) px(g, C.brass, X + 2, Y + 21, Math.round(20 * (1 - S.whistleT / CFG.whistleCool)), 1); }
+    for (const k of ['key', ...PACK]) if (!USABLE.includes(k) && (k === 'key' ? S.token : S.bag[k])) slot(i++, k, 1);
+  }
   if (S.bag.plan) {                            // plan kopalni
     const s = 3, X = W - MW * s - 10, Y = touch.used ? 66 : H - MH * s - 10; g.globalAlpha = .85; panel(g, X - 4, Y - 4, MW * s + 8, MH * s + 8); for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) if (!isWall(i, j)) px(g, solid[j * MW + i] ? '#5a4a35' : '#8a7a5a', X + i * s, Y + j * s, s, s);
     const dot = (o, c, q = 3) => px(g, c, X + o.x / T * s - 1 | 0, Y + o.y / T * s - 1 | 0, q, q); for (const l of S.loot) dot(l, C.brassHi, 2); for (const e of S.guards) dot(e, C.coral); dot(p, C.mint); g.globalAlpha = 1;
   }
-  const say = S.mini ? '' : S.hint || (touch.used || S.time > 25 ? '' : '[WASD] ruch  [Shift] bieg  [E] robota  [L] lampka'); if (say) { const w = textWidth(say) + 16, X = Math.round((W - w) / 2), Y = H - (touch.used ? 84 : 50); panel(g, X, Y, w, 19); text(g, say, X + 8, Y + 6, S.hint ? C.brassHi : C.dim); }
+  const say = S.mini ? '' : S.hint || (touch.used || S.time > 25 ? '' : '[E] maszyny  [Q] użyj rzeczy  [F] gwizd  [I] plecak'); if (say) { const w = textWidth(say) + 16, X = Math.round((W - w) / 2), Y = H - (touch.used ? 122 : 60); panel(g, X, Y, w, 19); text(g, say, X + 8, Y + 6, S.hint ? C.brassHi : C.dim); }
   if (S.planted && S.mode === 'play') { const q = fmt(Math.max(0, S.fuse) + .99), Y = S.toast && W > 560 ? 52 : 12, c = S.fuse < 10 ? '#ffb09c' : C.coral, w = textWidth(q) * 2 + 20, X = Math.round((W - w) / 2) + (W > 560 ? 0 : 10); panel(g, X, Y, w, 28); text(g, q, X + w / 2, Y + 7, c, .5, 2, C.ink); }
-  if (S.toast) { const q = S.toast, w = Math.max(textWidth(q.title), textWidth(q.info)) + 18, wide = W > 560, X = Math.max(wide ? 168 : 0, Math.round((W - w) / 2)), Y = wide ? 10 : 98, mid = X + w / 2; g.globalAlpha = Math.min(1, q.t * 2); panel(g, X, Y, w, 34); text(g, q.title, mid, Y + 7, q.fact ? C.mint : C.brassHi, .5); text(g, q.info, mid, Y + 20, C.cream, .5); g.globalAlpha = 1; }
+  if (S.toast) { const q = S.toast, w = Math.max(textWidth(q.title), textWidth(q.info)) + 18, wide = W > 560, X = Math.max(wide ? 168 : 0, Math.round((W - w) / 2)), Y = wide ? 10 : H < 240 ? 72 : 128, mid = X + w / 2; g.globalAlpha = Math.min(1, q.t * 2); panel(g, X, Y, w, 34); text(g, q.title, mid, Y + 7, q.fact ? C.mint : C.brassHi, .5); text(g, q.info, mid, Y + 20, C.cream, .5); g.globalAlpha = 1; }
   for (const e of S.guards) if (e.state !== PATROL && !(e.stun > 0) && Math.hypot(e.x - p.x, e.y - p.y) < 300) {      // ktoś szuka cię spoza ekranu
     const x = (e.x * 2 - S.cam.x) / UI, y = (e.y * 2 - S.cam.y) / UI; if (x > 0 && y > 0 && x < W && y < H) continue; const X = Math.round(clamp(x, 14, W - 14)), Y = Math.round(clamp(y, 14, H - 14)); px(g, C.ink, X - 8, Y - 8, 16, 16); px(g, e.state === ALARM ? C.coral : '#ffb04a', X - 6, Y - 6, 12, 12); text(g, e.state === ALARM ? '!' : '?', X + 1, Y - 3, C.ink, .5);
   }
-  if (S.mini) drawMini(g); else drawGoal(g); drawTouch(g);
+  if (S.mini) drawMini(g); else { drawGoal(g); if (S.aim) drawAim(g); } drawTouch(g);
 }
 /* Panel minigry stoi obok Tadka, żeby było widać, kto nadchodzi. */
 const ringPx = (g, x, y, r, c, a0 = 0, a1 = TAU, w = 2) => { const n = Math.ceil(r * (a1 - a0) * 1.3); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; px(g, c, Math.round(x + Math.cos(a) * r - w / 2), Math.round(y + Math.sin(a) * r - w / 2), w, w); } };
 function drawMini(g) {
   const m = S.mini, W = UW(), H = UH(), pw = 190, ph = 108, sx = (S.player.x * 2 - S.cam.x) / UI, sy = (S.player.y * 2 - S.cam.y) / UI, narrow = W < 420;
   let X = narrow ? (W - pw) / 2 : sx > W / 2 && !touch.used ? sx - pw - 44 : sx + 44, Y = narrow ? Math.min(H - ph - 96, sy + 30) : sy - ph / 2 - 8;
-  if (touch.used && !narrow) X = Math.min(X, W - pw - 104); X = Math.round(clamp(X, 6, W - pw - 6) + (m.shake && !calm ? Math.sin(m.shake * 40) * 2 : 0)); Y = Math.round(clamp(Y, touch.used && !narrow ? 6 : 96, H - ph - 40)); if (H < 240) { X = 92; Y = Math.round(H - ph - 6); }
-  panel(g, X, Y, pw, ph); if (m.shake) { g.globalAlpha = m.shake * .8; px(g, '#7a1f1a', X + 2, Y + 2, pw - 4, ph - 4); g.globalAlpha = 1; }
+  if (touch.used && !narrow) X = Math.min(X, W - pw - 104); X = Math.round(clamp(X, 6, W - pw - 6) + (m.shake && !calm ? Math.sin(m.shake * 40) * 2 : 0)); Y = Math.round(clamp(Y, touch.used && !narrow ? 18 : 108, H - ph - 40)); if (H < 240) { X = 92; Y = Math.round(H - ph - 6); }
+  panel(g, X, Y, pw, ph); if (H >= 240) text(g, 'Czas prawie stoi', X + pw / 2, Y - 10, '#8fb4ff', .5, 1, C.ink); if (m.shake) { g.globalAlpha = m.shake * .8; px(g, '#7a1f1a', X + 2, Y + 2, pw - 4, ph - 4); g.globalAlpha = 1; }
   if (m.kind === 'tasma') {
     text(g, 'Rozetnij taśmy', X + pw / 2, Y + 8, C.brassHi, .5); const act = m.hits & 1, cy = Y + 50, head = X + pw / 2;
     for (const s of [0, 1]) {
@@ -1384,31 +1560,53 @@ function drawGoal(g) {
   const a = Math.atan2(y - H / 2, x - W / 2), k = Math.min((W / 2 - 16) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - 64) / Math.abs(Math.sin(a) || 1e-6)); g.save(); g.translate(Math.round(W / 2 + Math.cos(a) * k), Math.round(H / 2 + Math.sin(a) * k)); g.rotate(a);
   for (const [c, q] of [[C.ink, 9], [C.mint, 6]]) { g.fillStyle = c; g.beginPath(); g.moveTo(q, 0); g.lineTo(-q * .8, -q * .85); g.lineTo(-q * .8, q * .85); g.fill(); } g.restore();
 }
+/* Celowanie gwizdem: kropki do miejsca, z którego wróci echo, i zasięg, w którym warta je usłyszy. */
+function drawAim(g) {
+  const p = S.player, q = echoSpot(S.aim.a), to = (x, y) => [(x * 2 - S.cam.x) / UI, (y * 2 - S.cam.y) / UI], [x0, y0] = to(p.x, p.y - 8), [x1, y1] = to(q.x, q.y), n = Math.max(1, Math.hypot(x1 - x0, y1 - y0) / 9 | 0), r = CFG.whistleRange * 2 / UI;
+  for (let i = 1; i < n; i++) px(g, C.mint, Math.round(lerp(x0, x1, i / n)) - 1, Math.round(lerp(y0, y1, i / n)) - 1, 2, 2);
+  ringPx(g, x1, y1, 7, C.mint); px(g, C.mint, x1 - 1 | 0, y1 - 1 | 0, 3, 3); g.globalAlpha = .4; for (let i = 0; i < 72; i++) px(g, C.mint, Math.round(x1 + Math.cos(i / 72 * TAU) * r), Math.round(y1 + Math.sin(i / 72 * TAU) * r), 2, 2); g.globalAlpha = 1;
+  if (S.guards.some(e => Math.hypot(e.x - p.x, e.y - p.y) < CFG.whistleNear)) text(g, 'Za blisko: usłyszą ciebie', x0, y0 - 44, C.coral, .5, 1, C.ink);
+}
+/* Plecak: siatka rzeczy, opis i to, co leży pod Q. */
+const packBox = () => { const W = UW(), H = UH(), w = Math.min(W - 12, 340), ch = H < 240 ? 22 : 32, h = ch * 4 + 84; return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h, ch, cw: Math.floor((w - 16) / 2) }; };
+const packTap = p => { const b = packBox(), i = Math.floor((p.x - b.x - 8) / b.cw), j = Math.floor((p.y - b.y - 24) / b.ch), n = j * 2 + i; if (i >= 0 && i < 2 && j >= 0 && n < PACK.length) pickPack(n); else if (S.modeT > .2 && (j >= 4 || p.x < b.x || p.x > b.x + b.w || p.y < b.y + 22 || p.y > b.y + b.h)) openPack(false); };
+function drawPack(g) {
+  const b = packBox(), cx = b.x + b.w / 2; px(g, 'rgba(6,5,9,.7)', 0, 0, UW(), UH()); panel(g, b.x, b.y, b.w, b.h); text(g, 'Plecak', b.x + 10, b.y + 9, C.brassHi); text(g, touch.used ? 'Dotknij obok: wróć' : '[I] wróć', b.x + b.w - 10, b.y + 9, C.dim, 1);
+  PACK.forEach((k, n) => {
+    const x = b.x + 8 + (n & 1) * b.cw, y = b.y + 24 + (n >> 1) * b.ch, own = S.bag[k], on = n === S.pick; px(g, on ? C.brassHi : '#3c3444', x + 1, y + 1, b.cw - 2, b.ch - 2); px(g, on ? '#231d1a' : '#121117', x + 2, y + 2, b.cw - 4, b.ch - 4);
+    g.globalAlpha = own ? 1 : .3; drawIcon(g, k, x + 14, y + b.ch / 2); text(g, ITEMS[k].name, x + 27, y + b.ch / 2 - 3, own ? C.cream : C.dim); g.globalAlpha = 1; if (own && USABLE.includes(k)) text(g, `x${own}`, x + b.cw - 7, y + b.ch / 2 - (S.sel === k ? 8 : 3), C.cream, 1); if (S.sel === k) text(g, 'Q', x + b.cw - 7, y + b.ch / 2 + 2, C.mint, 1);
+  });
+  const k = PACK[S.pick], own = S.bag[k]; let y = b.y + 30 + b.ch * 4; for (const q of wrapText(ITEMS[k].info, b.w - 20)) { text(g, q, cx, y, C.cream, .5); y += 11; }
+  text(g, USABLE.includes(k) ? (own ? (touch.used ? 'Przycisk Q używa tej rzeczy' : 'Leży pod [Q]') : 'Nie masz jej jeszcze') : own ? 'Działa samo' : 'Nie masz jej jeszcze', cx, b.y + b.h - 18, own ? C.mint : C.dim, .5);
+}
 function drawTouch(g) {
   if (!touch.used) return;
-  for (const b of buttons()) { g.globalAlpha = .8; g.fillStyle = C.ink; g.beginPath(); g.arc(b.x, b.y, b.r + 1, 0, TAU); g.fill(); g.fillStyle = b.on ? C.brass : '#2a2a30'; g.beginPath(); g.arc(b.x, b.y, b.r - 1, 0, TAU); g.fill(); g.globalAlpha = 1; if (b.icon) { drawIcon(g, b.icon, b.x, b.y); if (S.bag[b.icon] > 1) text(g, String(S.bag[b.icon]), b.x + 14, b.y + 6, C.cream, .5, 1, C.ink); } else text(g, b.label, b.x + 1, b.y - 3, C.cream, .5); }
+  for (const b of buttons()) { g.globalAlpha = .8; g.fillStyle = C.ink; g.beginPath(); g.arc(b.x, b.y, b.r + 1, 0, TAU); g.fill(); g.fillStyle = b.on ? C.brass : '#2a2a30'; g.beginPath(); g.arc(b.x, b.y, b.r - 1, 0, TAU); g.fill(); g.globalAlpha = 1; if (b.icon) { g.globalAlpha = b.dim ? .35 : 1; drawIcon(g, b.icon, b.x, b.y); g.globalAlpha = 1; if (b.count) text(g, String(b.count), b.x + 13, b.y + 7, C.cream, .5, 1, C.ink); if (b.use) text(g, 'Q', b.x - 13, b.y - 14, C.brassHi, .5, 1, C.ink); if (b.whistle && S.whistleT > 0) ringPx(g, b.x, b.y, b.r - 1, C.brass, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - S.whistleT / CFG.whistleCool)); } else text(g, b.label, b.x + 1, b.y - 3, C.cream, .5); }
   if (touch.stick) { const s = touch.stick, d = Math.hypot(s.x - s.ox, s.y - s.oy) || 1, k = Math.min(1, 18 / d); g.globalAlpha = .45; g.fillStyle = '#4a4a55'; g.beginPath(); g.arc(s.ox, s.oy, 22, 0, TAU); g.fill(); g.globalAlpha = .8; g.fillStyle = C.cream; g.beginPath(); g.arc(s.ox + (s.x - s.ox) * k, s.oy + (s.y - s.oy) * k, 9, 0, TAU); g.fill(); g.globalAlpha = 1; }
 }
 function wrapText(s, w) { const out = ['']; for (const q of s.split(' ')) { const l = out[out.length - 1]; if (l && textWidth(l + ' ' + q) > w) out.push(q); else out[out.length - 1] = l ? l + ' ' + q : q; } return out; }
 function drawScreen(g) {
   const m = S.mode, W = UW(), H = UH(), cx = W / 2, go = touch.used || matchMedia('(pointer: coarse)').matches ? 'Dotknij' : '[Enter]'; g.fillStyle = m === 'menu' ? 'rgba(6,5,9,.72)' : 'rgba(6,5,9,.78)'; g.globalAlpha = 1; g.fillRect(0, 0, W, H);
   if (touch.used || m !== 'play') { drawIcon(g, Sound.muted ? 'cisza' : 'glos', W - 24, 24); g.globalAlpha = calm ? .35 : 1; drawIcon(g, 'lampka', W - 60, 24); g.globalAlpha = 1; text(g, calm ? 'Efekty: mniej' : 'Efekty: pełne', W - 14, 38, C.dim, 1, 1, C.ink); }
+  if (m === 'menu') { const s = touch.used || go === 'Dotknij' ? 'Intro' : '[I] intro'; panel(g, 8, 8, textWidth(s) + 20, 22); text(g, s, 18, 16, C.brassHi); }
   let y = Math.max(m === 'menu' ? 8 : -20, Math.round(H / 2 - 104)); const put = (s, c, gap = 12) => { for (const q of wrapText(s, W - 24)) { text(g, q, cx, y, c, .5, 1, C.ink); y += 12; } y += gap - 12; };
   if (m === 'menu' && H < 240) {               // telefon poziomo
     y = 12; text(g, 'Lis pod ziemią', cx, y, '#f28538', .5, 2, C.ink); y += 22; put('Szychta w kopalni Guido', C.brassHi, 16);
     put('Lata 80., historia alternatywna. Kurier Tadek Lis udaje elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 16);
-    put(touch.used || matchMedia('(pointer: coarse)').matches ? 'Lewy kciuk: ruch. Po prawej: robota, bieg, znajdźki.' : 'WASD: ruch   Shift: bieg   E: robota   Q, F, T: znajdźki', C.dim, 16);
+    put(touch.used || matchMedia('(pointer: coarse)').matches ? 'Lewy kciuk: ruch. E: maszyny, Q: wybrana rzecz.' : 'E: maszyny   Q: użyj rzeczy   F: gwizd   I: plecak', C.dim, 16);
     put('Odłączaj lampy, chowaj się, uważaj na psy.', '#ffb04a', 18); text(g, 'Dotknij albo [Enter]: zacznij szychtę', cx, y, C.mint, .5, 1, C.ink); y += 18; put('Fabuła i postacie są zmyślone.', C.dim);
   } else if (m === 'menu') {
     if (W > 560) { g.drawImage(SHEETS.sneak[1][(S.clock * 5 | 0) % FRAMES], cx - 330, y - 40, FW * 2, FH * 2); g.drawImage(SHEETS.pies[3][(S.clock * 5 | 0) % FRAMES], cx + 170, y - 40, FW * 2, FH * 2); }
     text(g, 'Lis pod ziemią', cx, y, '#f28538', .5, W > 330 ? 3 : 2, C.ink); y += 32; put('Szychta w kopalni Guido', C.brassHi, 22);
     put('Polska lat 80., historia alternatywna. Kurier Tadek Lis udaje', C.cream); put('kopalnianego elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 20);
-    if (touch.used || matchMedia('(pointer: coarse)').matches) put('Lewy kciuk: ruch. Przyciski: robota, bieg i znajdźki.', C.dim, 20); else { put('WASD lub strzałki: ruch   Shift: bieg (głośny!)', C.dim); put('E: robota   L: lampka   Q, F, T: znajdźki   P: pauza', C.dim); put('M: dźwięk   O: mniej efektów', C.dim, 20); }
+    if (touch.used || matchMedia('(pointer: coarse)').matches) put('Lewy kciuk: ruch. E: maszyny, Q: wybrana rzecz. Gwizd: przeciągnij i puść.', C.dim, 20); else { put('WASD lub strzałki: ruch   Shift: bieg (głośny!)', C.dim); put('E: maszyny i kryjówki   Q: użyj rzeczy   1, 2, 3: wybierz rzecz', C.dim); put('F: gwizd (przytrzymaj i celuj)   I: plecak   L: lampka   P: pauza', C.dim); put('M: dźwięk   O: mniej efektów', C.dim, 20); }
     put('Odłączaj lampy, chowaj się w szafkach i pustych wózkach.', '#ffb04a'); put('Kolejka zagłusza kroki. Psy idą po świeżym tropie.', '#ffb04a', 22); text(g, `${go}: zacznij szychtę`, cx, y, C.mint, .5, 1, C.ink); y += 20; put(Sound.muted ? 'Dźwięk wyłączony' : 'Najlepiej grać ze słuchawkami: kroki słychać, zanim widać latarkę.', C.dim, 18); put('Fabuła i postacie są zmyślone.', C.dim); put('Kopalnia Guido istnieje naprawdę.', C.dim);
-  } else if (m === 'pause') { y += 60; text(g, 'Pauza', cx, y, C.cream, .5, 3, C.ink); y += 40; put(touch.used ? 'Dotknij ekranu, żeby grać dalej' : 'E: robota   Q: pył   F: nakrętka   T: tabaka   R: od nowa', C.dim, 22); put(`${go}: wracaj na dół`, C.mint); }
+  } else if (m === 'pause') { y += 60; text(g, 'Pauza', cx, y, C.cream, .5, 3, C.ink); y += 40; put(touch.used ? 'Dotknij ekranu, żeby grać dalej' : 'E: maszyny   Q: użyj rzeczy   F: gwizd   I: plecak   R: od nowa', C.dim, 22); put(`${go}: wracaj na dół`, C.mint); }
   else { const won = m === 'won'; y += 20; text(g, won ? 'Tadek wyjechał!' : 'Złapany!', cx, y, won ? C.mint : C.coral, .5, W > 330 ? 3 : 2, C.ink); y += 40; put(S.reason, C.cream, 18); put(`Czas: ${fmt(S.time)}   Alarmy: ${S.alarms}   Smaczki: ${S.facts.length}/${FACTS.length}`, C.dim, 16); put(won ? (S.record ? 'Nowy rekord!' : `Rekord: ${fmt(S.best)}`) : `Szafy podsłuchu: ${hacked()}/3`, C.brassHi, 26); put(`${go}: jeszcze jedna szychta`, C.mint); }
 }
-function render() { renderWorld(); ctx.setTransform(UI, 0, 0, UI, 0, 0); if (S.mode === 'play' || (S.mode === 'lost' && S.modeT < .9) || (S.mode === 'won' && S.modeT < 1.1)) drawHud(ctx); else drawScreen(ctx); ctx.setTransform(1, 0, 0, 1, 0, 0); }
+function render() {
+  if (S.mode === 'intro') { if (GL && GL.ok) GL.cv.style.visibility = 'hidden'; ctx.setTransform(UI, 0, 0, UI, 0, 0); Intro.draw(ctx, S.modeT); ctx.setTransform(1, 0, 0, 1, 0, 0); return; }
+  if (GL && GL.ok) GL.cv.style.visibility = ''; renderWorld(); ctx.setTransform(UI, 0, 0, UI, 0, 0); if (S.mode === 'eq') drawPack(ctx); else if (S.mode === 'play' || (S.mode === 'lost' && S.modeT < .9) || (S.mode === 'won' && S.modeT < 1.1)) drawHud(ctx); else drawScreen(ctx); ctx.setTransform(1, 0, 0, 1, 0, 0); }
 
 /* ---------- 13. PĘTLA ---------- */
 bindPointer(canvas);
@@ -1419,7 +1617,7 @@ function frame(now) {
   render(); requestAnimationFrame(frame);
 }
 addEventListener('resize', resize); resize(); reset();
-window.guido = { S, get ui() { return UI * cssPerPx; }, update, render, start, findPath, castRay, isSolid, useItem, clouds, keys, Sound, MINI, tapeWindow, waveAim, tuned, get calm() { return calm; }, toggleCalm };   // podgląd stanu w konsoli i testach
+window.guido = { S, Intro, ctx, slotRow, buttons, packBox, touch, get ui() { return UI * cssPerPx; }, update, render, start, findPath, castRay, isSolid, useItem, clouds, keys, Sound, MINI, tapeWindow, waveAim, tuned, get calm() { return calm; }, toggleCalm };   // podgląd stanu w konsoli i testach
 requestAnimationFrame(t => { prev = t; frame(t); });
 })();
 </script>
