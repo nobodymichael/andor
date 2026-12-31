@@ -12,12 +12,19 @@ Polska lat 80., historia alternatywna. Kurier Tadek Lis udaje kopalnianego elekt
 | Shift | bieg (słychać go) |
 | E | robota przy szafie i centrali, odłączanie lamp, kryjówki |
 | L | lampka Tadka |
-| Q / F / T | pył, nakrętka, tabaka |
+| Q | użyj wybranej rzeczy |
+| 1, 2, 3 / kółko myszy | wybierz pył, nakrętkę albo tabakę |
+| I / Tab | plecak (gra stoi) |
+| F | gwizd: przytrzymaj, wyceluj ruchem, puść |
 | P / M / R | pauza / dźwięk / od nowa |
 | O | mniej lub więcej efektów |
 | X | przerwij minigrę |
 
-Na telefonie: ruch lewym kciukiem, przyciski po prawej.
+Na telefonie: ruch lewym kciukiem, przyciski po prawej. Rzecz pod Q wybierasz dotknięciem paska albo w plecaku. Gwizd: przeciągnij przycisk w wybraną stronę i puść.
+
+Echo gwizdu wraca z wybranego kierunku i tam idzie warta. Kto stoi tuż obok Tadka, przyjdzie prosto do niego. Gwizd odnawia się 8 sekund.
+
+Gra czeka na przycisk Graj (przeglądarka wpuszcza dźwięk dopiero po dotknięciu). Potem samo rusza intro, a po nim szychta. Intro można pominąć.
 
 Psy idą po świeżym tropie. Znajdźki leżą za każdym razem gdzie indziej.
 
@@ -35,7 +42,7 @@ Wszystkie dźwięki powstają w kodzie (Web Audio), bez plików. Ruszają po pie
 - Szafa z nadajnikiem: dopasuj swoją falę do bursztynowej i zewrzyj obwód.
 - Szafa z taśmami: naciśnij E, gdy czerwony znacznik mija zielone pole przy ostrzu.
 - Centrala: utrzymaj drżącą żerdź w ruchomym zielonym polu, aż ładunek siądzie.
-- Warta chodzi dalej, a błąd słychać. Pyrlik (znajdźka) skraca robotę.
+- Przy maszynie świat zwalnia dwudziestokrotnie, ale błąd słychać, a w czasie pościgu nie da się pracować. Pyrlik (znajdźka) skraca robotę.
 
 ## Światło
 
