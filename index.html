@@ -493,7 +493,7 @@ const HOPPER = shade3(56, 42, (Q, a, b) => { for (const x of [10, 38]) { Q.pipeV
 const ENGINE = shade3(56, 46, (Q, a, b) => { for (const x of [10, 38]) { Q.pipeV(a + x, b, b + 12, 2, M.iron); Q.ball(a + x, b + 2, 3, M.iron, .6); } Q.plate(a, b + 11, 52, 27, M.scarf, 2, 2); Q.rect(a + 6, b + 17, 12, 9, M.coal, .6); Q.rect(a + 34, b + 17, 12, 9, M.coal, .6); Q.ball(a + 26, b + 21, 4, M.glow, 2); for (let i = 0; i < 52; i++) Q.rect(a + i, b + 34, 1, 4, (i >> 2) & 1 ? M.brass : M.coal, 3); });
 const GHOST = shade3(40, 60, (Q, a, b) => { for (let j = 20; j < 52; j++) { const w = 6 + (j - 20) * .24; Q.disc(a + 17, b + j, w | 0, 0, M.navy, 3.2 + Math.sin(j / 3) * .5); } Q.ball(a + 17, b + 13, 7, M.navy, 2); Q.ball(a + 17, b + 15, 5, M.cream, 0); for (let j = 0; j < 12; j++) Q.disc(a + 17, b + 18 + j, 5 - (j >> 2), 0, M.cream, 4.6); Q.put(a + 15, b + 13, M.coal, 0); Q.put(a + 19, b + 13, M.coal, 0); Q.rect(a + 27, b + 34, 7, 9, M.glow, 4); Q.rect(a + 27, b + 32, 7, 2, M.brass, 4); });
 const BULB = [0, 1].map(on => shade3(20, 28, (Q, a, b) => { Q.rect(a + 5, b, 5, 5, M.iron, 2.4); Q.plate(a, b + 4, 15, 4, M.iron, 3.6); Q.ball(a + 7, b + 13, 6.4, on ? M.glow : M.coal, on ? 1 : 1.6); if (on) Q.disc(a + 7, b + 13, 3, 4, M.glow, 6); for (const i of [3, 7, 11]) for (let j = 8; j < 20; j++) if (Math.hypot(i - 7, j - 13) < 6.6) Q.put(a + i, b + j, M.iron, 1.2); Q.rect(a + 1, b + 14, 13, 1, M.iron, 1.2); }));
-const drawIcon = (g, k, cx, cy) => g.drawImage(ICONS[k], cx - 8, cy - 8);
+const drawIcon = (g, k, cx, cy, z = 1) => g.drawImage(ICONS[k], Math.round(cx - 8 * z), Math.round(cy - 8 * z), 16 * z, 16 * z);
 const grid = (r, rows, pal, x = 0, y = 0) => rows.forEach((s, j) => { for (let i = 0; i < s.length; i++) if (pal[s[i]]) r(pal[s[i]], x + i, y + j); });
 
 const FW = 84, FH = 96, FX = 42, FY = 78, DIRS = 8, FRAMES = 8;
@@ -572,12 +572,13 @@ const SHEETS = { sneak: buildSheet(tadek('sneak')), run: buildSheet(tadek('run')
    Żadnych plików: szum, oscylatory i pogłos chodnika powstają w kodzie.
    at(x, y) ustawia głośność i stronę dźwięku względem Tadka. */
 const Sound = (() => {
-  let ac, master, meter, dry, echo, noiseBuf, siren, bed, gear, tension, spool, tamp, train, muted = false, pos = null, silent = null, waiting = false;
+  let ac, master, meter, dry, echo, noiseBuf, siren, bed, gear, tension, spool, tamp, train, muted = false, pos = null, silent = null, waiting = false, asleep = false;
   let beat = 0, drip = 1, groan = 6, clack = 0, chord = 0, note = 0, hiss0 = 0;
   try { muted = localStorage.getItem('guido.cisza') === '1'; } catch (e) {}
   const VOL = 1.5;
   /* iPhone: dźwięk rusza dopiero przy puszczeniu palca, a typ "playback" gra mimo przełącznika wyciszenia. */
   function init() {
+    if (document.hidden) return; asleep = false;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; else if (/iP(hone|ad|od)/.test(navigator.userAgent)) oldPhone(); } catch (e) {}
     if (!ac) build();
     if (ac && ac.state !== 'running') { const p = ac.resume(); if (p) p.catch(() => {}); }
@@ -593,7 +594,7 @@ const Sound = (() => {
   }
   function build() {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ac = new AC();
-    ac.onstatechange = () => { if (ac.state === 'running' && waiting) { waiting = false; api.start(); } };
+    ac.onstatechange = () => { if (asleep && ac.state === 'running') { ac.suspend(); return; } if (ac.state === 'running' && waiting) { waiting = false; api.start(); } };
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .18;
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08;   // nic nie trzeszczy przy wybuchu
     master = ac.createGain(); master.gain.value = muted ? 0 : VOL; meter = ac.createAnalyser(); meter.fftSize = 2048; master.connect(comp).connect(lim).connect(meter).connect(ac.destination);
@@ -630,6 +631,9 @@ const Sound = (() => {
   const metal = (f, vol, dur = .5, delay = 0) => [1, 1.52, 2.31, 3.17].forEach((k, i) => tone(f * k, dur / (1 + i * .6), 'sine', vol / (1 + i * .7), 0, delay, .6));
   const api = {
     init,
+    /* Po wyjściu z przeglądarki gra milknie i oddaje dźwięk telefonowi. */
+    sleep: () => { if (!ac || asleep) return; asleep = true; if (silent) silent.pause(); const p = ac.suspend(); if (p) p.catch(() => {}); try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} },
+    wake: () => { if (ac && asleep) init(); },
     step: run => { hiss(.055, run ? 900 : 480, run ? .5 : .2, 'lowpass', 180); hiss(.09, 2600, run ? .13 : .045, 'bandpass', 1500, .015, .2); },
     guardStep: g => at(g.x, g.y, 190, () => g.kind === 'pies' ? (hiss(.025, 3200, .3, 'bandpass', 2400), tone(190, .03, 'sine', .1)) : (hiss(.08, 900, 1.5, 'lowpass', 160, 0, .6), hiss(.03, 1900, .3, 'bandpass', 1200, 0, .4), tone(170, .07, 'triangle', .4, 80, 0, .5))),
     pant: g => at(g.x, g.y, 130, () => { hiss(.11, 1500, .26, 'bandpass', 1100, 0, .2, 2); hiss(.1, 900, .16, 'bandpass', 1300, .14, .2, 2); }),
@@ -678,7 +682,7 @@ const Sound = (() => {
 const keys = new Set(), touch = { used: false, stick: null, act: null, run: false };
 const axis = () => {
   let x = (keys.has('KeyD') || keys.has('ArrowRight')) - (keys.has('KeyA') || keys.has('ArrowLeft')), y = (keys.has('KeyS') || keys.has('ArrowDown')) - (keys.has('KeyW') || keys.has('ArrowUp'));
-  if (touch.stick) { const dx = touch.stick.x - touch.stick.ox, dy = touch.stick.y - touch.stick.oy, d = Math.hypot(dx, dy), k = S.mini ? Math.min(1, (d - 5) / 19) : 1; if (d > 5) { x = dx / d * k; y = dy / d * k; } }   // przy maszynie gałka jest czuła: lekki ruch stroi powoli
+  if (touch.stick) { const dx = touch.stick.x - touch.stick.ox, dy = touch.stick.y - touch.stick.oy, d = Math.hypot(dx, dy), m = tm(), k = S.mini ? Math.min(1, (d - 6 * m) / (34 * m)) : 1; if (d > 6 * m) { x = dx / d * k; y = dy / d * k; } }   // przy maszynie gałka jest czuła: lekki ruch stroi powoli
   const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y];
 };
 const running = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.run;
@@ -686,14 +690,18 @@ const releaseAll = () => { keys.clear(); touch.stick = touch.act = null; S.aim =
 /* Mniej efektów: bez kurzu w snopach, drżenia ekranu i mrugającej lampy. */
 let calm = false; try { const q = localStorage.getItem('guido.efekty'); calm = q ? q === 'mniej' : matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 function toggleCalm() { calm = !calm; try { localStorage.setItem('guido.efekty', calm ? 'mniej' : 'pelne'); } catch (e) {} }
+/* Rozmiary dotyku są liczone w pikselach ekranu telefonu, więc przyciski są tak samo duże na każdym modelu. */
+const tm = () => clamp(1 / (UI * cssPerPx), .6, 2), tk = () => Math.max(1, Math.round(tm() * 2));
 const buttons = () => {
-  const W = VW / UI, H = VH / UI, L = [{ x: W - 32, y: H - 34, r: 20, label: 'E', act: true, on: touch.act !== null }, { x: W - 60, y: 62, r: 12, icon: Sound.muted ? 'cisza' : 'glos', sound: true }, { x: W - 92, y: 62, r: 12, label: 'II', pause: true }];
-  if (S.mini) return [...(H < 240 ? L.slice(0, 1) : L), { x: W - 76, y: H - 24, r: 15, label: 'Stop', leave: true }];
-  return [...L, { x: W - 76, y: H - 24, r: 15, label: 'Bieg', run: true, on: touch.run }, { x: W - 114, y: H - 24, r: 15, icon: 'lampka', lamp: true, on: S.lamp }, { x: W - 28, y: H - 80, r: 18, icon: S.sel, use: true, count: S.bag[S.sel], dim: !S.bag[S.sel] }, { x: W - 72, y: H - 64, r: 16, icon: 'gwizd', whistle: true, on: !!S.aim, dim: S.whistleT > 0 }, { x: W - 124, y: 62, r: 12, icon: 'plecak', pack: true }];
+  const W = VW / UI, H = VH / UI, m = tm(), low = H < 240, at = (x, y, r, o) => ({ x: W - x * m, y: H - y * m, r: r * m, ...o }), E = at(44, 50, 35, { label: 'E', act: true, on: touch.act !== null });
+  if (S.mini) return [E, at(118, 38, 28, { label: 'Stop', leave: true })];
+  const top = (n, o) => low ? { x: W - 72 - n * 28, y: 38, r: 12, ...o } : { x: W - 26 * m - n * 46 * m, y: 62 + 24 * m, r: 20 * m, ...o };
+  return [E, at(118, 38, 28, { label: 'Bieg', run: true, on: touch.run }), at(180, 34, 25, { icon: 'lampka', lamp: true, on: S.lamp }), at(40, 130, 30, { icon: S.sel, use: true, count: S.bag[S.sel], dim: !S.bag[S.sel] }), at(108, 106, 28, { icon: 'gwizd', whistle: true, on: !!S.aim, dim: S.whistleT > 0 }), top(0, { label: 'II', pause: true }), top(1, { icon: 'plecak', pack: true })];
 };
-/* Pasek rzeczy: na komputerze na dole, na telefonie pod listą celów. Dotknięcie albo kliknięcie wybiera rzecz dla Q. */
-const slotRow = () => { const H = VH / UI; return { x: 8, y: !touch.used ? H - 32 : H < 240 ? 43 : 98, step: 27 }; };
-const slotAt = p => { const r = slotRow(), i = Math.floor((p.x - r.x) / r.step); return p.y > r.y - 4 && p.y < r.y + 28 && i >= 0 && i < USABLE.length ? USABLE[i] : null; };
+/* Pasek rzeczy: na komputerze na dole, na telefonie pod celem. Dotknięcie albo kliknięcie wybiera rzecz dla Q. */
+const slotRow = () => { const H = VH / UI, z = touch.used ? Math.max(24, Math.round(40 * tm())) : 24; return { x: 8, y: touch.used ? 44 : H - 32, step: z + 3, size: z }; };
+const slotAt = p => { const r = slotRow(), i = Math.floor((p.x - r.x) / r.step); return p.y > r.y - 4 && p.y < r.y + r.size + 4 && i >= 0 && i < USABLE.length ? USABLE[i] : null; };
+const stickBase = () => ({ x: 74 * tm(), y: VH / UI - 78 * tm() });
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault();
@@ -713,7 +721,8 @@ addEventListener('wheel', e => { if (S.mode === 'play' && !S.mini && Math.abs(e.
 let lastWheel = 0;
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyF' && S.aim && S.aim.id === undefined) whistle(); });
 addEventListener('blur', () => { releaseAll(); setPause(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); setPause(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); setPause(true); Sound.sleep(); } else Sound.wake(); });
+addEventListener('pagehide', () => Sound.sleep()); addEventListener('pageshow', () => Sound.wake());
 const toView = e => ({ x: e.clientX / cssPerPx / UI, y: e.clientY / cssPerPx / UI });
 function bindPointer(cv) {
   cv.addEventListener('pointerdown', e => {
@@ -722,17 +731,17 @@ function bindPointer(cv) {
     if (S.mode === 'eq') { packTap(toView(e)); return; }
     if (S.mode === 'play' && !S.mini && !touch.used) { const q = slotAt(toView(e)); if (q) selectItem(q); return; }
     if (S.mini && !touch.used) { S.press = true; return; }
-    if (S.mode === 'pause') { const q = toView(e); if (Math.hypot(q.x - VW / UI + 24, q.y - 24) < 18) Sound.toggle(); else if (Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) toggleCalm(); else setPause(false); return; } if (S.mode !== 'play') { const q = toView(e); if (touch.used && Math.hypot(q.x - VW / UI + 24, q.y - 24) < 22) { Sound.toggle(); return; } if (touch.used && Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) { toggleCalm(); return; } touch.run = false; if (S.modeT > (S.mode === 'menu' ? .35 : 1.3)) begin(); return; } if (!touch.used) return;
+    if (S.mode === 'pause') { const q = toView(e); if (Math.hypot(q.x - VW / UI + 24, q.y - 24) < 20) Sound.toggle(); else if (Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) toggleCalm(); else setPause(false); return; } if (S.mode !== 'play') { const q = toView(e); if (touch.used && Math.hypot(q.x - VW / UI + 24, q.y - 24) < 20) { Sound.toggle(); return; } if (touch.used && Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) { toggleCalm(); return; } touch.run = false; if (S.modeT > (S.mode === 'menu' ? .35 : 1.3)) begin(); return; } if (!touch.used) return;
     const p = toView(e), slot = !S.mini && slotAt(p); if (slot) { selectItem(slot); return; }
     const b = buttons().find(q => Math.hypot(p.x - q.x, p.y - q.y) < q.r + 5);
-    if (b) { if (b.act) { touch.act = e.pointerId; S.press = true; } else if (b.sound) Sound.toggle(); else if (b.pause) setPause(true); else if (b.lamp) toggleLamp(); else if (b.leave) { Sound.close(); closeMini(); } else if (b.run) touch.run = !touch.run; else if (b.pack) openPack(true); else if (b.whistle) { aimWhistle(e.pointerId); if (S.aim) Object.assign(S.aim, { ox: p.x, oy: p.y }); } else if (b.use) useItem(S.sel); } else if (p.x < VW / UI * .6 && !touch.stick) touch.stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
+    if (b) { if (b.act) { touch.act = e.pointerId; S.press = true; } else if (b.pause) setPause(true); else if (b.lamp) toggleLamp(); else if (b.leave) { Sound.close(); closeMini(); } else if (b.run) touch.run = !touch.run; else if (b.pack) openPack(true); else if (b.whistle) { aimWhistle(e.pointerId); if (S.aim) Object.assign(S.aim, { ox: p.x, oy: p.y }); } else if (b.use) useItem(S.sel); } else if (p.x < VW / UI * .6 && !touch.stick) touch.stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
   });
   cv.addEventListener('contextmenu', e => e.preventDefault());
 }
 addEventListener('pointermove', e => {
-  if (S.aim && S.aim.id === e.pointerId) { const q = toView(e), dx = q.x - S.aim.ox, dy = q.y - S.aim.oy; if (Math.hypot(dx, dy) > 9) S.aim.a = Math.atan2(dy, dx); return; }
+  if (S.aim && S.aim.id === e.pointerId) { const q = toView(e), dx = q.x - S.aim.ox, dy = q.y - S.aim.oy; if (Math.hypot(dx, dy) > 12 * tm()) S.aim.a = Math.atan2(dy, dx); return; }
   const s = touch.stick; if (!s || s.id !== e.pointerId) return; Object.assign(s, toView(e));
-  const d = Math.hypot(s.x - s.ox, s.y - s.oy); if (d > 26) { s.ox += (s.x - s.ox) * (1 - 26 / d); s.oy += (s.y - s.oy) * (1 - 26 / d); }   // gałka idzie za kciukiem
+  const d = Math.hypot(s.x - s.ox, s.y - s.oy), R = 44 * tm(); if (d > R) { s.ox += (s.x - s.ox) * (1 - R / d); s.oy += (s.y - s.oy) * (1 - R / d); }   // gałka idzie za kciukiem
 });
 const pointerEnd = e => { Sound.init(); if (S.aim && S.aim.id === e.pointerId) { if (e.type === 'pointerup') whistle(); else S.aim = null; } if (touch.stick && touch.stick.id === e.pointerId) touch.stick = null; if (touch.act === e.pointerId) touch.act = null; };
 for (const n of ['touchend', 'click']) addEventListener(n, () => Sound.init());   // iPhone odblokowuje dźwięk dopiero przy puszczeniu palca
@@ -1039,7 +1048,7 @@ function openPack(on) { if (on && S.mode === 'play' && !S.mini) { releaseAll(); 
 function pickPack(i) { S.pick = i; if (USABLE.includes(PACK[i])) selectItem(PACK[i]); else Sound.pass(); }
 function packKey(code) {
   const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -2, KeyW: -2, ArrowDown: 2, KeyS: 2 }[code];
-  if (d) { const n = S.pick + d; if (n >= 0 && n < PACK.length) pickPack(n); } else if (/^Digit[1-3]$/.test(code)) pickPack(code[5] - 1);
+  if (d && packBox().cols === 1) { const n = S.pick + Math.sign(d); if (n >= 0 && n < PACK.length) pickPack(n); } else if (d) { const n = S.pick + d; if (n >= 0 && n < PACK.length) pickPack(n); } else if (/^Digit[1-3]$/.test(code)) pickPack(code[5] - 1);
   else if (['Escape', 'Enter', 'Space', 'KeyI', 'Tab', 'KeyE', 'KeyP'].includes(code)) { S.press = false; openPack(false); }
 }
 /* Gwizd: echo odbija się w wybranym kierunku i tam idzie warta. Kto stoi tuż obok, usłyszy samego Tadka. */
@@ -1240,15 +1249,15 @@ const Intro = (() => {
     if (!A0) build(); const [i, t] = at(time), w = UW(), h = UH(), k = h < 300 ? .5 : w > W || h - 64 > 480 ? Math.max(1, Math.floor(Math.min((h - 60) / H, w / 380))) : 1, y = Math.round((h - H * k) / 2 - (h > 300 ? 14 : 10));
     DRAWS[i](t); g.fillStyle = '#050508'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.drawImage(scene, Math.round(w / 2 - MID * k), y, W * k, H * k);
     const fade = Math.max(0, 1 - t / .5, 1 - (LEN[i] - t) / .5); if (fade > 0) { g.globalAlpha = fade; px(g, '#050508', 0, 0, w, h); g.globalAlpha = 1; }
-    const base = Math.min(y + H * k + 10, h - 42);
+    const z = textZoom(), base = Math.min(y + H * k + 10, h - 42);
     for (const [a, b, who, line] of SAY[i]) if (t >= a && t < b) {
       g.globalAlpha = clamp(Math.min((t - a) * 4, (b - t) * 4), 0, 1);
       if (!line) { const o = g.globalAlpha; g.globalAlpha = o * .72; px(g, '#050508', 0, y + H * k / 2 - 34 | 0, w, 70); g.globalAlpha = o; text(g, 'Lis pod ziemią', w / 2, y + H * k / 2 - 14, '#f28538', .5, w > 330 ? 3 : 2, C.ink); text(g, 'Szychta w kopalni Guido', w / 2, y + H * k / 2 + 18, C.brassHi, .5, 1, C.ink); }
-      else { const pw = Math.max(textWidth(who), textWidth(line)) + 24; panel(g, Math.round((w - pw) / 2), base, pw, 36); text(g, who, w / 2, base + 8, i === 1 ? (who === 'Tadek' ? C.mint : C.brassHi) : C.cream, .5); text(g, line, w / 2, base + 21, C.cream, .5); }
+      else { const cut = s => wrapText(s, (w - 28) / z), A = cut(who), B = cut(line), pw = Math.max(...[...A, ...B].map(textWidth)) * z + 24, ph = 10 + (A.length + B.length) * 13 * z; panel(g, Math.round((w - pw) / 2), base, pw, ph); let ty = base + 8 + (z - 1) * 4; for (const [L, c] of [[A, i === 1 ? (who === 'Tadek' ? C.mint : C.brassHi) : C.cream], [B, C.cream]]) for (const q of L) { text(g, q, w / 2, ty, c, .5, z); ty += 13 * z; } }
       g.globalAlpha = 1;
     }
     if (i === 2) { const d = Math.min(320, Math.round(t / (LEN[2] - .8) * 320)); text(g, `${d} m`, w / 2, y + 28, C.brassHi, .5, 2, C.ink); }
-    const tap = touch.used || matchMedia('(pointer: coarse)').matches; text(g, tap ? 'Dotknij: pomiń' : '[Enter] pomiń', w - 8, 8, C.dim, 1, 1, C.ink);
+    const tap = touch.used || matchMedia('(pointer: coarse)').matches; text(g, tap ? 'Dotknij: pomiń' : '[Enter] pomiń', w - 8, 8 + (z - 1) * 6, C.dim, 1, z, C.ink);
   }
   /* Dźwięki ujęć: czas w sekundach i co ma zabrzmieć. */
   const CUES = [...[.4, .9, 1.4, 1.9, 2.4, 2.9, 3.4, 3.9, 4.4, 4.9].map(t => [t, () => Sound.step(true)]), [5.9, () => Sound.talk(false)], [8.3, () => Sound.talk(true)], [10.8, () => Sound.talk(false)], [12.4, () => Sound.gate()], [13.1, () => Sound.winch()], [18.4, () => Sound.gate()], [19.8, () => Sound.lamp(S.player.x, S.player.y)], [22.5, () => Sound.fact()]];
@@ -1389,8 +1398,8 @@ let glQ = 1, slow = 0, seen = 0;
 function pace(ms) { if (S.mode === 'intro' || !GL || !GL.ok || document.hidden || ms > 250) return; slow += (ms - slow) * .03; if (++seen < 150 || slow < 24) return; seen = 0; slow = 16; if (glQ > .5) { glQ = .5; resize(); } else { GL.ok = false; GL.cv.remove(); } }
 const lowScreen = () => VH / UI < 240;
 function moveCamera(k) {
-  const fit = (v, view, size, a, b) => view >= size ? (size - view) / 2 : clamp(v - view / 2, -a, size - view + b), p = S.player, side = S.mini && lowScreen() ? VW / 2 - 52 * UI : 0;      // na niskim ekranie robi miejsce na panel minigry
-  S.cam.x = lerp(S.cam.x, fit(p.x * 2 + side, VW, MW * A, 130 * UI, 30 + side * 2), k); S.cam.y = lerp(S.cam.y, fit(p.y * 2, VH, MH * A, 24 * UI, 24), k);
+  const fit = (v, view, size, a, b) => view >= size ? (size - view) / 2 : clamp(v - view / 2, -a, size - view + b), p = S.player, tall = touch.used && VH / UI >= 340, side = S.mini && lowScreen() ? VW / 2 - 52 * UI : 0;      // na niskim ekranie robi miejsce na panel minigry
+  S.cam.x = lerp(S.cam.x, fit(p.x * 2 + side, VW, MW * A, (touch.used ? 48 : 130) * UI, 30 + side * 2), k); S.cam.y = lerp(S.cam.y, fit(p.y * 2, VH, MH * A, (tall ? 70 : 24) * UI, tall ? 70 * UI : 24), k);
 }
 const RAYS = 90, BODIES = [];                 // postacie zasłaniają światło latarek i rzucają ruchome cienie
 /* Stożek wypełniany wierszami, żeby krawędź była z pełnych pikseli. */
@@ -1476,13 +1485,15 @@ function renderWorld() {
 function pickup(g, type, x, y) { shade(g, x, y + 4, 5); glowAt(g, GLOW.gold, x, y - 1); stamp(g, ICONS[type], x, y - 1); }
 
 /* ---------- 12. HUD (współrzędne UW x UH) ---------- */
+/* Na telefonie w pionie napisy są dwa razy większe. */
+const textZoom = () => UH() >= 560 && UW() < 560 && (touch.used || matchMedia('(pointer: coarse)').matches) ? 2 : 1;
 const fmt = t => `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`;
 const UW = () => VW / UI, UH = () => VH / UI;
 function panel(g, x, y, w, h) { px(g, C.ink, x, y, w, h); px(g, '#887898', x + 1, y + 1, w - 2, h - 2); px(g, '#08080c', x + 2, y + 2, w - 4, h - 4); }
 function drawHud(g) {
   const W = UW(), H = UH(), t = S.clock, p = S.player, hx = (p.x * 2 - S.cam.x) / UI, hy = (p.y * 2 - S.cam.y) / UI;
   if (S.mini) { g.globalAlpha = .42; px(g, '#05070d', 0, 0, W, H); g.globalAlpha = 1; }      // świat przygasa, gdy czas zwalnia
-  if (H < 240) {                               // telefon poziomo: tylko stan i najbliższy cel
+  if (H < 240 || touch.used) {                 // telefon: tylko stan i najbliższy cel
     const st = S.siren ? ['Wykryty', C.coral] : S.guards.some(q => q.state === SUSPICIOUS) ? ['Podejrzenie', '#ffb04a'] : S.hide ? ['W kryjówce', C.mint] : S.dark ? ['W mroku', '#8fb4ff'] : S.lamp ? ['Świecisz', C.brassHi] : ['W świetle', C.brassHi], goal = S.planted ? 'Uciekaj do szoli' : hacked() < 3 ? `Szafy podsłuchu ${hacked()}/3` : S.token ? 'Ładunek w centrali' : 'Znajdź klucz do krat';
     g.globalAlpha = hx < 150 && hy < 60 ? .5 : .93; panel(g, 6, 6, textWidth(goal) + 18, 33); text(g, st[0], 15, 13, st[1]); text(g, goal, 15, 25, C.cream); g.globalAlpha = 1;
   } else {
@@ -1495,19 +1506,21 @@ function drawHud(g) {
   const a = Math.PI * (.8 + 1.4 * clamp(S.alert, 0, 1)); for (let i = 0; i < 12; i++) px(g, C.ink, Math.round(x + Math.cos(a) * i) - 1, Math.round(y + Math.sin(a) * i) - 1, 2, 2);
   text(g, 'Alarm', x + 1, 54, C.cream, .5, 1, C.ink); if (H < 240) text(g, fmt(S.time), W - 58, 12, C.dim, 1, 1, C.ink); else if (W > 300) { g.globalAlpha = .6; px(g, C.ink, W - 128, 6, 74, 38); g.globalAlpha = 1; text(g, 'Guido', W - 58, 10, C.cream, 1, 1, C.ink); text(g, 'Poziom 320', W - 58, 22, C.dim, 1, 1, C.ink); text(g, fmt(S.time), W - 58, 34, C.dim, 1, 1, C.ink); }
   if (Sound.muted) text(g, 'Cisza [M]', W - 8, 68, C.dim, 1, 1, C.ink);
-  const row = slotRow(), slot = (i, k, n, on) => { const X = row.x + i * row.step, Y = row.y; panel(g, X, Y, 24, 24); if (on) { px(g, C.brassHi, X + 1, Y + 1, 22, 1); px(g, C.brassHi, X + 1, Y + 22, 22, 1); px(g, C.brassHi, X + 1, Y + 1, 1, 22); px(g, C.brassHi, X + 22, Y + 1, 1, 22); } g.globalAlpha = n ? 1 : .28; drawIcon(g, k, X + 12, Y + 12); g.globalAlpha = 1; if (n > 1) text(g, String(n), X + 21, Y + 16, C.cream, 1, 1, C.ink); return [X, Y]; };
+  const row = slotRow(), z = row.size, ik = z >= 38 ? Math.floor(z / 19) : 1, slot = (i, k, n, on) => { const X = row.x + i * row.step, Y = row.y; panel(g, X, Y, z, z); if (on) { px(g, C.brassHi, X + 1, Y + 1, z - 2, 1); px(g, C.brassHi, X + 1, Y + z - 2, z - 2, 1); px(g, C.brassHi, X + 1, Y + 1, 1, z - 2); px(g, C.brassHi, X + z - 2, Y + 1, 1, z - 2); } g.globalAlpha = n ? 1 : .28; drawIcon(g, k, X + z / 2, Y + z / 2, ik); g.globalAlpha = 1; if (n > 1) text(g, String(n), X + z - 3, Y + z - 8, C.cream, 1, 1, C.ink); return [X, Y]; };
   if (!S.mini) {
     USABLE.forEach((k, i) => { const on = S.sel === k, [X, Y] = slot(i, k, S.bag[k], on); if (!touch.used) text(g, on ? 'Q' : String(i + 1), X + 12, Y - 8, on ? C.brassHi : C.dim, .5, 1, C.ink); });
     let i = 3; if (!touch.used) { const [X, Y] = slot(i++, 'gwizd', S.whistleT > 0 ? 0 : 1); text(g, 'F', X + 12, Y - 8, S.whistleT > 0 ? C.dim : C.brassHi, .5, 1, C.ink); if (S.whistleT > 0) px(g, C.brass, X + 2, Y + 21, Math.round(20 * (1 - S.whistleT / CFG.whistleCool)), 1); }
     for (const k of ['key', ...PACK]) if (!USABLE.includes(k) && (k === 'key' ? S.token : S.bag[k])) slot(i++, k, 1);
   }
   if (S.bag.plan) {                            // plan kopalni
-    const s = 3, X = W - MW * s - 10, Y = touch.used ? 66 : H - MH * s - 10; g.globalAlpha = .85; panel(g, X - 4, Y - 4, MW * s + 8, MH * s + 8); for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) if (!isWall(i, j)) px(g, solid[j * MW + i] ? '#5a4a35' : '#8a7a5a', X + i * s, Y + j * s, s, s);
+    const s = 3, X = touch.used && H < 240 ? 10 : W - MW * s - 10, Y = touch.used ? (H < 240 ? 74 : 62 + 52 * tm()) : H - MH * s - 10; g.globalAlpha = .85; panel(g, X - 4, Y - 4, MW * s + 8, MH * s + 8); for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) if (!isWall(i, j)) px(g, solid[j * MW + i] ? '#5a4a35' : '#8a7a5a', X + i * s, Y + j * s, s, s);
     const dot = (o, c, q = 3) => px(g, c, X + o.x / T * s - 1 | 0, Y + o.y / T * s - 1 | 0, q, q); for (const l of S.loot) dot(l, C.brassHi, 2); for (const e of S.guards) dot(e, C.coral); dot(p, C.mint); g.globalAlpha = 1;
   }
-  const say = S.mini ? '' : S.hint || (touch.used || S.time > 25 ? '' : '[E] maszyny  [Q] użyj rzeczy  [F] gwizd  [I] plecak'); if (say) { const w = textWidth(say) + 16, X = Math.round((W - w) / 2), Y = H - (touch.used ? 122 : 60); panel(g, X, Y, w, 19); text(g, say, X + 8, Y + 6, S.hint ? C.brassHi : C.dim); }
+  const say = S.mini ? '' : S.hint || (touch.used || S.time > 25 ? '' : '[E] maszyny  [Q] użyj rzeczy  [F] gwizd  [I] plecak'); const tz = textZoom(), low = touch.used && H < 240, hy1 = Math.round(H - (touch.used ? 186 * tm() : 60));
+  const note = (rows, x0, y, up) => { const w = Math.max(...rows.map(q => textWidth(q[0]))) * tz + 16, h = rows.length * 12 * tz + 8, X = Math.max(x0, Math.round((W - w) / 2)), Y = up ? y - h : y; panel(g, X, Y, w, h); rows.forEach(([q, c], i) => text(g, q, X + w / 2, Y + 6 + (tz - 1) * 4 + i * 12 * tz, c, .5, tz)); return Y; };
+  let free = hy1 + 19; if (say) free = note(wrapText(say, (W - 30) / tz).map(q => [q, S.hint ? C.brassHi : C.dim]), 0, free, true);
   if (S.planted && S.mode === 'play') { const q = fmt(Math.max(0, S.fuse) + .99), Y = S.toast && W > 560 ? 52 : 12, c = S.fuse < 10 ? '#ffb09c' : C.coral, w = textWidth(q) * 2 + 20, X = Math.round((W - w) / 2) + (W > 560 ? 0 : 10); panel(g, X, Y, w, 28); text(g, q, X + w / 2, Y + 7, c, .5, 2, C.ink); }
-  if (S.toast) { const q = S.toast, w = Math.max(textWidth(q.title), textWidth(q.info)) + 18, wide = W > 560, X = Math.max(wide ? 168 : 0, Math.round((W - w) / 2)), Y = wide ? 10 : H < 240 ? 72 : 128, mid = X + w / 2; g.globalAlpha = Math.min(1, q.t * 2); panel(g, X, Y, w, 34); text(g, q.title, mid, Y + 7, q.fact ? C.mint : C.brassHi, .5); text(g, q.info, mid, Y + 20, C.cream, .5); g.globalAlpha = 1; }
+  if (S.toast) { const q = S.toast, rows = [[q.title, q.fact ? C.mint : C.brassHi], ...(touch.used ? wrapText(q.info, low ? 216 : (W - 30) / tz) : [q.info]).map(s => [s, C.cream])]; g.globalAlpha = Math.min(1, q.t * 2); if (touch.used && !low) note(rows, 0, free - 6, true); else note(rows, W > 560 && !touch.used ? 168 : 0, low ? 70 : W > 560 ? 10 : 98, false); g.globalAlpha = 1; }
   for (const e of S.guards) if (e.state !== PATROL && !(e.stun > 0) && Math.hypot(e.x - p.x, e.y - p.y) < 300) {      // ktoś szuka cię spoza ekranu
     const x = (e.x * 2 - S.cam.x) / UI, y = (e.y * 2 - S.cam.y) / UI; if (x > 0 && y > 0 && x < W && y < H) continue; const X = Math.round(clamp(x, 14, W - 14)), Y = Math.round(clamp(y, 14, H - 14)); px(g, C.ink, X - 8, Y - 8, 16, 16); px(g, e.state === ALARM ? C.coral : '#ffb04a', X - 6, Y - 6, 12, 12); text(g, e.state === ALARM ? '!' : '?', X + 1, Y - 3, C.ink, .5);
   }
@@ -1516,9 +1529,15 @@ function drawHud(g) {
 /* Panel minigry stoi obok Tadka, żeby było widać, kto nadchodzi. */
 const ringPx = (g, x, y, r, c, a0 = 0, a1 = TAU, w = 2) => { const n = Math.ceil(r * (a1 - a0) * 1.3); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; px(g, c, Math.round(x + Math.cos(a) * r - w / 2), Math.round(y + Math.sin(a) * r - w / 2), w, w); } };
 function drawMini(g) {
-  const m = S.mini, W = UW(), H = UH(), pw = 190, ph = 108, sx = (S.player.x * 2 - S.cam.x) / UI, sy = (S.player.y * 2 - S.cam.y) / UI, narrow = W < 420;
-  let X = narrow ? (W - pw) / 2 : sx > W / 2 && !touch.used ? sx - pw - 44 : sx + 44, Y = narrow ? Math.min(H - ph - 96, sy + 30) : sy - ph / 2 - 8;
+  const m = S.mini, W = UW(), H = UH(), pw = 190, ph = 108, zoom = touch.used && H >= 340 && W >= 384 ? 2 : 1, sx = (S.player.x * 2 - S.cam.x) / UI, sy = (S.player.y * 2 - S.cam.y) / UI, narrow = W < 420;
+  g.save();
+  if (zoom > 1) {                              // telefon pionowo: panel na całą szerokość
+    const y = clamp(sy + 34, 66, H - ph * 2 - 138 * tm()); g.translate(Math.round(W / 2 - pw + (m.shake && !calm ? Math.sin(m.shake * 40) * 3 : 0)), Math.round(y)); g.scale(2, 2);
+  }
+  let X = zoom > 1 ? 0 : narrow ? (W - pw) / 2 : sx > W / 2 && !touch.used ? sx - pw - 44 : sx + 44, Y = zoom > 1 ? 0 : narrow ? Math.min(H - ph - 96, sy + 30) : sy - ph / 2 - 8;
+  if (zoom < 2) {
   if (touch.used && !narrow) X = Math.min(X, W - pw - 104); X = Math.round(clamp(X, 6, W - pw - 6) + (m.shake && !calm ? Math.sin(m.shake * 40) * 2 : 0)); Y = Math.round(clamp(Y, touch.used && !narrow ? 18 : 108, H - ph - 40)); if (H < 240) { X = 92; Y = Math.round(H - ph - 6); }
+  }
   panel(g, X, Y, pw, ph); if (H >= 240) text(g, 'Czas prawie stoi', X + pw / 2, Y - 10, '#8fb4ff', .5, 1, C.ink); if (m.shake) { g.globalAlpha = m.shake * .8; px(g, '#7a1f1a', X + 2, Y + 2, pw - 4, ph - 4); g.globalAlpha = 1; }
   if (m.kind === 'tasma') {
     text(g, 'Rozetnij taśmy', X + pw / 2, Y + 8, C.brassHi, .5); const act = m.hits & 1, cy = Y + 50, head = X + pw / 2;
@@ -1552,6 +1571,7 @@ function drawMini(g) {
     px(g, C.ink, cx - hw, Y + 68, hw * 2, 10); px(g, '#2a2a30', cx - hw + 1, Y + 69, hw * 2 - 2, 8); px(g, C.coral, cx - hw + 1, Y + 69, Math.round((hw * 2 - 2) * m.p), 8);
     text(g, touch.used ? 'Palec: lewo i prawo' : '[A] [D] celuj w zielone', X + pw / 2, Y + 84, C.cream, .5); text(g, touch.used ? 'Stop: odejdź' : '[W] [S] odejdź', X + pw / 2, Y + 95, C.dim, .5);
   }
+  g.restore();
 }
 function drawGoal(g) {
   const o = nextGoal(), W = UW(), H = UH(), x = (o.x * 2 - S.cam.x) / UI, y = (o.y * 2 - S.cam.y) / UI, b = 0;
@@ -1567,28 +1587,38 @@ function drawAim(g) {
   if (S.guards.some(e => Math.hypot(e.x - p.x, e.y - p.y) < CFG.whistleNear)) text(g, 'Za blisko: usłyszą ciebie', x0, y0 - 44, C.coral, .5, 1, C.ink);
 }
 /* Plecak: siatka rzeczy, opis i to, co leży pod Q. */
-const packBox = () => { const W = UW(), H = UH(), w = Math.min(W - 12, 340), ch = H < 240 ? 22 : 32, h = ch * 4 + 84; return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h, ch, cw: Math.floor((w - 16) / 2) }; };
-const packTap = p => { const b = packBox(), i = Math.floor((p.x - b.x - 8) / b.cw), j = Math.floor((p.y - b.y - 24) / b.ch), n = j * 2 + i; if (i >= 0 && i < 2 && j >= 0 && n < PACK.length) pickPack(n); else if (S.modeT > .2 && (j >= 4 || p.x < b.x || p.x > b.x + b.w || p.y < b.y + 22 || p.y > b.y + b.h)) openPack(false); };
+const packBox = () => { const W = UW(), H = UH(), z = textZoom(), cols = z > 1 ? 1 : 2, rows = Math.ceil(PACK.length / cols), w = Math.min(W - 12, z > 1 ? 380 : 340), ch = H < 240 ? 22 : z > 1 ? 44 : 32, top = 24 * z, h = ch * rows + top + 60 * z; return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h, ch, cols, rows, top, z, cw: Math.floor((w - 16) / cols) }; };
+const packTap = p => { const b = packBox(), i = Math.floor((p.x - b.x - 8) / b.cw), j = Math.floor((p.y - b.y - b.top) / b.ch), n = j * b.cols + i; if (i >= 0 && i < b.cols && j >= 0 && n < PACK.length) pickPack(n); else if (S.modeT > .2 && (j >= b.rows || p.x < b.x || p.x > b.x + b.w || p.y < b.y + b.top - 2 || p.y > b.y + b.h)) openPack(false); };
 function drawPack(g) {
-  const b = packBox(), cx = b.x + b.w / 2; px(g, 'rgba(6,5,9,.7)', 0, 0, UW(), UH()); panel(g, b.x, b.y, b.w, b.h); text(g, 'Plecak', b.x + 10, b.y + 9, C.brassHi); text(g, touch.used ? 'Dotknij obok: wróć' : '[I] wróć', b.x + b.w - 10, b.y + 9, C.dim, 1);
+  const b = packBox(), z = b.z, cx = b.x + b.w / 2; px(g, 'rgba(6,5,9,.7)', 0, 0, UW(), UH()); panel(g, b.x, b.y, b.w, b.h); text(g, 'Plecak', b.x + 10, b.y + 9 * z, C.brassHi, 0, z); text(g, touch.used ? (z > 1 ? 'Obok: wróć' : 'Dotknij obok: wróć') : '[I] wróć', b.x + b.w - 10, b.y + 9 * z, C.dim, 1, z);
   PACK.forEach((k, n) => {
-    const x = b.x + 8 + (n & 1) * b.cw, y = b.y + 24 + (n >> 1) * b.ch, own = S.bag[k], on = n === S.pick; px(g, on ? C.brassHi : '#3c3444', x + 1, y + 1, b.cw - 2, b.ch - 2); px(g, on ? '#231d1a' : '#121117', x + 2, y + 2, b.cw - 4, b.ch - 4);
-    g.globalAlpha = own ? 1 : .3; drawIcon(g, k, x + 14, y + b.ch / 2); text(g, ITEMS[k].name, x + 27, y + b.ch / 2 - 3, own ? C.cream : C.dim); g.globalAlpha = 1; if (own && USABLE.includes(k)) text(g, `x${own}`, x + b.cw - 7, y + b.ch / 2 - (S.sel === k ? 8 : 3), C.cream, 1); if (S.sel === k) text(g, 'Q', x + b.cw - 7, y + b.ch / 2 + 2, C.mint, 1);
+    const x = b.x + 8 + n % b.cols * b.cw, y = b.y + b.top + (n / b.cols | 0) * b.ch, m = y + b.ch / 2, own = S.bag[k], on = n === S.pick, R = x + b.cw - 7; px(g, on ? C.brassHi : '#3c3444', x + 1, y + 1, b.cw - 2, b.ch - 2); px(g, on ? '#231d1a' : '#121117', x + 2, y + 2, b.cw - 4, b.ch - 4);
+    g.globalAlpha = own ? 1 : .3; drawIcon(g, k, x + 4 + 10 * z, m, z); text(g, ITEMS[k].name, x + 7 + 20 * z, m - 3 * z, own ? C.cream : C.dim, 0, z); g.globalAlpha = 1;
+    if (z > 1) { if (S.sel === k) text(g, 'Q', R, m - 6, C.mint, 1, z); if (own && USABLE.includes(k)) text(g, `x${own}`, R - 22, m - 6, C.cream, 1, z); } else { if (own && USABLE.includes(k)) text(g, `x${own}`, R, m - (S.sel === k ? 8 : 3), C.cream, 1); if (S.sel === k) text(g, 'Q', R, m + 2, C.mint, 1); }
   });
-  const k = PACK[S.pick], own = S.bag[k]; let y = b.y + 30 + b.ch * 4; for (const q of wrapText(ITEMS[k].info, b.w - 20)) { text(g, q, cx, y, C.cream, .5); y += 11; }
-  text(g, USABLE.includes(k) ? (own ? (touch.used ? 'Przycisk Q używa tej rzeczy' : 'Leży pod [Q]') : 'Nie masz jej jeszcze') : own ? 'Działa samo' : 'Nie masz jej jeszcze', cx, b.y + b.h - 18, own ? C.mint : C.dim, .5);
+  const k = PACK[S.pick], own = S.bag[k]; let y = b.y + b.top + 6 * z + b.ch * b.rows; for (const q of wrapText(ITEMS[k].info, (b.w - 20) / z)) { text(g, q, cx, y, C.cream, .5, z); y += 11 * z; }
+  text(g, USABLE.includes(k) ? (own ? (touch.used ? 'Przycisk Q używa tej rzeczy' : 'Leży pod [Q]') : 'Nie masz jej jeszcze') : own ? 'Działa samo' : 'Nie masz jej jeszcze', cx, b.y + b.h - 18 * (z > 1 ? 1.2 : 1), own ? C.mint : C.dim, .5, z);
 }
 function drawTouch(g) {
   if (!touch.used) return;
-  for (const b of buttons()) { g.globalAlpha = .8; g.fillStyle = C.ink; g.beginPath(); g.arc(b.x, b.y, b.r + 1, 0, TAU); g.fill(); g.fillStyle = b.on ? C.brass : '#2a2a30'; g.beginPath(); g.arc(b.x, b.y, b.r - 1, 0, TAU); g.fill(); g.globalAlpha = 1; if (b.icon) { g.globalAlpha = b.dim ? .35 : 1; drawIcon(g, b.icon, b.x, b.y); g.globalAlpha = 1; if (b.count) text(g, String(b.count), b.x + 13, b.y + 7, C.cream, .5, 1, C.ink); if (b.use) text(g, 'Q', b.x - 13, b.y - 14, C.brassHi, .5, 1, C.ink); if (b.whistle && S.whistleT > 0) ringPx(g, b.x, b.y, b.r - 1, C.brass, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - S.whistleT / CFG.whistleCool)); } else text(g, b.label, b.x + 1, b.y - 3, C.cream, .5); }
-  if (touch.stick) { const s = touch.stick, d = Math.hypot(s.x - s.ox, s.y - s.oy) || 1, k = Math.min(1, 18 / d); g.globalAlpha = .45; g.fillStyle = '#4a4a55'; g.beginPath(); g.arc(s.ox, s.oy, 22, 0, TAU); g.fill(); g.globalAlpha = .8; g.fillStyle = C.cream; g.beginPath(); g.arc(s.ox + (s.x - s.ox) * k, s.oy + (s.y - s.oy) * k, 9, 0, TAU); g.fill(); g.globalAlpha = 1; }
+  const m = tm(), disc = (c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+  const H = UH(); for (const b of buttons()) {
+    const z = b.r >= 24 || H >= 240 ? tk() : 1; g.globalAlpha = .8; disc(C.ink, b.x, b.y, b.r + 1); disc(b.on ? C.brass : '#2a2a30', b.x, b.y, b.r - 1); g.globalAlpha = 1;
+    if (b.icon) { g.globalAlpha = b.dim ? .35 : 1; drawIcon(g, b.icon, b.x, b.y, z); g.globalAlpha = 1; } else text(g, b.label, b.x + z / 2, b.y - 3 * z, C.cream, .5, z);
+    if (b.count) text(g, String(b.count), b.x + b.r * .72, b.y + b.r * .45, C.cream, .5, z, C.ink); if (b.use) text(g, 'Q', b.x - b.r * .72, b.y - b.r * .9, C.brassHi, .5, z, C.ink);
+    if (b.whistle && S.whistleT > 0) ringPx(g, b.x, b.y, b.r - 1, C.brass, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - S.whistleT / CFG.whistleCool));
+  }
+  if (S.mini && S.mini.kind === 'tasma') return;
+  const s = touch.stick, q = stickBase(), ox = s ? s.ox : q.x, oy = s ? s.oy : q.y, d = s ? Math.hypot(s.x - s.ox, s.y - s.oy) || 1 : 1, k = Math.min(1, 34 * m / d);      // gałka: czeka w rogu, a po dotknięciu staje pod kciukiem
+  g.globalAlpha = s ? .5 : .32; disc(C.ink, ox, oy, 52 * m); disc('#4a4a55', ox, oy, 50 * m); g.globalAlpha = s ? .85 : .4; for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const a = i * Math.PI / 2, u = (46 - j * 2) * m, w = (j * 2 + 1) * m; px(g, C.cream, Math.round(ox + Math.cos(a) * u - (i & 1 ? w / 2 : m)), Math.round(oy + Math.sin(a) * u - (i & 1 ? m : w / 2)), Math.ceil(i & 1 ? w : 2 * m), Math.ceil(i & 1 ? 2 * m : w)); }
+  disc(C.cream, ox + (s ? (s.x - s.ox) * k : 0), oy + (s ? (s.y - s.oy) * k : 0), 21 * m); g.globalAlpha = 1;
 }
 function wrapText(s, w) { const out = ['']; for (const q of s.split(' ')) { const l = out[out.length - 1]; if (l && textWidth(l + ' ' + q) > w) out.push(q); else out[out.length - 1] = l ? l + ' ' + q : q; } return out; }
 function drawScreen(g) {
   const m = S.mode, W = UW(), H = UH(), cx = W / 2, go = touch.used || matchMedia('(pointer: coarse)').matches ? 'Dotknij' : '[Enter]'; g.fillStyle = m === 'menu' ? 'rgba(6,5,9,.72)' : 'rgba(6,5,9,.78)'; g.globalAlpha = 1; g.fillRect(0, 0, W, H);
   if (touch.used || m !== 'play') { drawIcon(g, Sound.muted ? 'cisza' : 'glos', W - 24, 24); g.globalAlpha = calm ? .35 : 1; drawIcon(g, 'lampka', W - 60, 24); g.globalAlpha = 1; text(g, calm ? 'Efekty: mniej' : 'Efekty: pełne', W - 14, 38, C.dim, 1, 1, C.ink); }
-  const play = y => { const s = go === 'Dotknij' ? 'Graj' : 'Graj [Enter]', w = textWidth(s) + 54, x = Math.round(cx - w / 2); px(g, C.ink, x - 1, y - 1, w + 2, 28); px(g, C.mint, x, y, w, 26); px(g, '#12241d', x + 2, y + 2, w - 4, 22); for (let i = 0; i < 6; i++) px(g, C.mint, x + 14 + i * 2, y + 7 + i, 2, 12 - i * 2); text(g, s, x + 34, y + 10, C.cream); };
-  let y = Math.max(m === 'menu' ? 8 : -20, Math.round(H / 2 - 104)); const put = (s, c, gap = 12) => { for (const q of wrapText(s, W - 24)) { text(g, q, cx, y, c, .5, 1, C.ink); y += 12; } y += gap - 12; };
+  const Z = textZoom(), play = y => { const s = go === 'Dotknij' ? 'Graj' : 'Graj [Enter]'; g.save(); g.translate(Math.round(cx), y); g.scale(Z, Z); y = 0; const cx0 = 0, w = textWidth(s) + 54, x = Math.round(cx0 - w / 2); px(g, C.ink, x - 1, y - 1, w + 2, 28); px(g, C.mint, x, y, w, 26); px(g, '#12241d', x + 2, y + 2, w - 4, 22); for (let i = 0; i < 6; i++) px(g, C.mint, x + 14 + i * 2, y + 7 + i, 2, 12 - i * 2); text(g, s, x + 34, y + 10, C.cream); g.restore(); };
+  let y = Z > 1 ? (m === 'menu' ? Math.max(64, Math.round(H / 2 - 300)) : Math.round(H / 2 - 170)) : Math.max(m === 'menu' ? 8 : -20, Math.round(H / 2 - 104)); const put = (s, c, gap = 12) => { for (const q of wrapText(s, (W - 24) / Z)) { text(g, q, cx, y, c, .5, Z, C.ink); y += Z > 1 ? 21 : 12; } y += gap - 12; };
   if (m === 'menu' && H < 240) {               // telefon poziomo
     y = 12; text(g, 'Lis pod ziemią', cx, y, '#f28538', .5, 2, C.ink); y += 22; put('Szychta w kopalni Guido', C.brassHi, 16);
     put('Lata 80., historia alternatywna. Kurier Tadek Lis udaje elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 16);
@@ -1597,10 +1627,10 @@ function drawScreen(g) {
   } else if (m === 'menu') {
     if (W > 560) { g.drawImage(SHEETS.sneak[1][(S.clock * 5 | 0) % FRAMES], cx - 330, y - 40, FW * 2, FH * 2); g.drawImage(SHEETS.pies[3][(S.clock * 5 | 0) % FRAMES], cx + 170, y - 40, FW * 2, FH * 2); }
     text(g, 'Lis pod ziemią', cx, y, '#f28538', .5, W > 330 ? 3 : 2, C.ink); y += 32; put('Szychta w kopalni Guido', C.brassHi, 22);
-    put('Polska lat 80., historia alternatywna. Kurier Tadek Lis udaje', C.cream); put('kopalnianego elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 20);
+    if (Z > 1) put('Lata 80., historia alternatywna. Tadek Lis udaje elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 24); else { put('Polska lat 80., historia alternatywna. Kurier Tadek Lis udaje', C.cream); put('kopalnianego elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 20); }
     if (touch.used || matchMedia('(pointer: coarse)').matches) put('Lewy kciuk: ruch. E: maszyny, Q: wybrana rzecz. Gwizd: przeciągnij i puść.', C.dim, 20); else { put('WASD lub strzałki: ruch   Shift: bieg (głośny!)', C.dim); put('E: maszyny i kryjówki   Q: użyj rzeczy   1, 2, 3: wybierz rzecz', C.dim); put('F: gwizd (przytrzymaj i celuj)   I: plecak   L: lampka   P: pauza', C.dim); put('M: dźwięk   O: mniej efektów', C.dim, 20); }
-    put('Odłączaj lampy, chowaj się w szafkach i pustych wózkach.', '#ffb04a'); put('Kolejka zagłusza kroki. Psy idą po świeżym tropie.', '#ffb04a', 22); play(y - 6); y += 32; put(Sound.muted ? 'Dźwięk wyłączony' : 'Najlepiej grać ze słuchawkami: kroki słychać, zanim widać latarkę.', C.dim, 18); put('Fabuła i postacie są zmyślone.', C.dim); put('Kopalnia Guido istnieje naprawdę.', C.dim);
-  } else if (m === 'pause') { y += 60; text(g, 'Pauza', cx, y, C.cream, .5, 3, C.ink); y += 40; put(touch.used ? 'Dotknij ekranu, żeby grać dalej' : 'E: maszyny   Q: użyj rzeczy   F: gwizd   I: plecak   R: od nowa', C.dim, 22); put(`${go}: wracaj na dół`, C.mint); }
+    put('Odłączaj lampy, chowaj się w szafkach i pustych wózkach.', '#ffb04a'); put('Kolejka zagłusza kroki. Psy idą po świeżym tropie.', '#ffb04a', 22); play(y - 6); y += Z > 1 ? 70 : 32; put(Sound.muted ? 'Dźwięk wyłączony' : Z > 1 ? 'Najlepiej grać ze słuchawkami.' : 'Najlepiej grać ze słuchawkami: kroki słychać, zanim widać latarkę.', C.dim, 18); put('Fabuła i postacie są zmyślone.', C.dim); put('Kopalnia Guido istnieje naprawdę.', C.dim);
+  } else if (m === 'pause') { y += 60; text(g, 'Pauza', cx, y, C.cream, .5, 3, C.ink); y += 40; if (!touch.used || Z < 2) put(touch.used ? 'Dotknij ekranu, żeby grać dalej' : 'E: maszyny   Q: użyj rzeczy   F: gwizd   I: plecak   R: od nowa', C.dim, 22); put(`${go}: wracaj na dół`, C.mint); }
   else { const won = m === 'won'; y += 20; text(g, won ? 'Tadek wyjechał!' : 'Złapany!', cx, y, won ? C.mint : C.coral, .5, W > 330 ? 3 : 2, C.ink); y += 40; put(S.reason, C.cream, 18); put(`Czas: ${fmt(S.time)}   Alarmy: ${S.alarms}   Smaczki: ${S.facts.length}/${FACTS.length}`, C.dim, 16); put(won ? (S.record ? 'Nowy rekord!' : `Rekord: ${fmt(S.best)}`) : `Szafy podsłuchu: ${hacked()}/3`, C.brassHi, 26); put(`${go}: jeszcze jedna szychta`, C.mint); }
 }
 function render() {
