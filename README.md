@@ -24,7 +24,7 @@ Na telefonie: ruch lewym kciukiem, przyciski po prawej. Rzecz pod Q wybierasz do
 
 Echo gwizdu wraca z wybranego kierunku i tam idzie warta. Kto stoi tuż obok Tadka, przyjdzie prosto do niego. Gwizd odnawia się 8 sekund.
 
-Intro rusza przed pierwszą szychtą, a potem z menu (I lub przycisk Intro). Można je pominąć.
+Gra czeka na przycisk Graj (przeglądarka wpuszcza dźwięk dopiero po dotknięciu). Potem samo rusza intro, a po nim szychta. Intro można pominąć.
 
 Psy idą po świeżym tropie. Znajdźki leżą za każdym razem gdzie indziej.
 

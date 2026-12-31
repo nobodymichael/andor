@@ -700,7 +700,6 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab') e.preventDefault(); Sound.init(); if (e.repeat) return; keys.add(e.code); touch.used = false; if (e.code === 'KeyE' || (S.mini && e.code === 'Space')) S.press = true;
   if (e.code === 'KeyM') Sound.toggle(); if (e.code === 'KeyL') toggleLamp(); if (e.code === 'KeyO') toggleCalm();
   if (S.mode === 'intro') { if (S.modeT > .3 && ['Enter', 'Space', 'Escape', 'KeyE', 'KeyX'].includes(e.code)) start(); return; }
-  if (S.mode === 'menu' && e.code === 'KeyI') { playIntro(); return; }
   if (S.mode === 'menu' || S.mode === 'won' || S.mode === 'lost') { if (S.modeT > (S.mode === 'menu' ? .35 : 1.3) && ['Enter', 'Space', 'KeyR'].includes(e.code)) begin(); return; }
   if (S.mode === 'eq') { packKey(e.code); return; }
   if ((e.code === 'Escape' || e.code === 'KeyX') && S.mini) { Sound.close(); closeMini(); return; }
@@ -723,7 +722,7 @@ function bindPointer(cv) {
     if (S.mode === 'eq') { packTap(toView(e)); return; }
     if (S.mode === 'play' && !S.mini && !touch.used) { const q = slotAt(toView(e)); if (q) selectItem(q); return; }
     if (S.mini && !touch.used) { S.press = true; return; }
-    if (S.mode === 'pause') { const q = toView(e); if (Math.hypot(q.x - VW / UI + 24, q.y - 24) < 18) Sound.toggle(); else if (Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) toggleCalm(); else setPause(false); return; } if (S.mode !== 'play') { const q = toView(e); if (touch.used && Math.hypot(q.x - VW / UI + 24, q.y - 24) < 22) { Sound.toggle(); return; } if (touch.used && Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) { toggleCalm(); return; } touch.run = false; if (S.mode === 'menu') { const q = toView(e); if (q.x < 74 && q.y < 44) { playIntro(); return; } } if (S.modeT > (S.mode === 'menu' ? .35 : 1.3)) begin(); return; } if (!touch.used) return;
+    if (S.mode === 'pause') { const q = toView(e); if (Math.hypot(q.x - VW / UI + 24, q.y - 24) < 18) Sound.toggle(); else if (Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) toggleCalm(); else setPause(false); return; } if (S.mode !== 'play') { const q = toView(e); if (touch.used && Math.hypot(q.x - VW / UI + 24, q.y - 24) < 22) { Sound.toggle(); return; } if (touch.used && Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) { toggleCalm(); return; } touch.run = false; if (S.modeT > (S.mode === 'menu' ? .35 : 1.3)) begin(); return; } if (!touch.used) return;
     const p = toView(e), slot = !S.mini && slotAt(p); if (slot) { selectItem(slot); return; }
     const b = buttons().find(q => Math.hypot(p.x - q.x, p.y - q.y) < q.r + 5);
     if (b) { if (b.act) { touch.act = e.pointerId; S.press = true; } else if (b.sound) Sound.toggle(); else if (b.pause) setPause(true); else if (b.lamp) toggleLamp(); else if (b.leave) { Sound.close(); closeMini(); } else if (b.run) touch.run = !touch.run; else if (b.pack) openPack(true); else if (b.whistle) { aimWhistle(e.pointerId); if (S.aim) Object.assign(S.aim, { ox: p.x, oy: p.y }); } else if (b.use) useItem(S.sel); } else if (p.x < VW / UI * .6 && !touch.stick) touch.stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
@@ -769,9 +768,9 @@ function reset() {
 }
 const setMode = m => { S.mode = m; S.modeT = 0; };
 function start() { reset(); setMode('play'); Sound.siren(false); Sound.start(); }
-/* Intro samo rusza przed pierwszą szychtą, potem tylko na życzenie. */
+/* Gra czeka na przycisk Graj: dopiero dotknięcie pozwala przeglądarce włączyć dźwięk. Potem intro i od razu szychta. */
 function playIntro() { reset(); Intro.cue(); setMode('intro'); }
-function begin() { let seen = false; try { seen = localStorage.getItem('guido.intro') === '1'; localStorage.setItem('guido.intro', '1'); } catch (e) {} if (S.mode === 'menu' && !seen) playIntro(); else start(); }
+const begin = () => S.mode === 'menu' ? playIntro() : start();
 function setPause(on) {
   if (on && S.mode === 'play') { setMode('pause'); Sound.siren(false); }
   else if (!on && S.mode === 'pause') { setMode('play'); Sound.siren(S.siren); }
@@ -1249,7 +1248,7 @@ const Intro = (() => {
       g.globalAlpha = 1;
     }
     if (i === 2) { const d = Math.min(320, Math.round(t / (LEN[2] - .8) * 320)); text(g, `${d} m`, w / 2, y + 28, C.brassHi, .5, 2, C.ink); }
-    text(g, touch.used ? 'Dotknij: pomiń' : '[Enter] pomiń', w - 8, 8, C.dim, 1, 1, C.ink);
+    const tap = touch.used || matchMedia('(pointer: coarse)').matches; text(g, tap ? 'Dotknij: pomiń' : '[Enter] pomiń', w - 8, 8, C.dim, 1, 1, C.ink);
   }
   /* Dźwięki ujęć: czas w sekundach i co ma zabrzmieć. */
   const CUES = [...[.4, .9, 1.4, 1.9, 2.4, 2.9, 3.4, 3.9, 4.4, 4.9].map(t => [t, () => Sound.step(true)]), [5.9, () => Sound.talk(false)], [8.3, () => Sound.talk(true)], [10.8, () => Sound.talk(false)], [12.4, () => Sound.gate()], [13.1, () => Sound.winch()], [18.4, () => Sound.gate()], [19.8, () => Sound.lamp(S.player.x, S.player.y)], [22.5, () => Sound.fact()]];
@@ -1588,19 +1587,19 @@ function wrapText(s, w) { const out = ['']; for (const q of s.split(' ')) { cons
 function drawScreen(g) {
   const m = S.mode, W = UW(), H = UH(), cx = W / 2, go = touch.used || matchMedia('(pointer: coarse)').matches ? 'Dotknij' : '[Enter]'; g.fillStyle = m === 'menu' ? 'rgba(6,5,9,.72)' : 'rgba(6,5,9,.78)'; g.globalAlpha = 1; g.fillRect(0, 0, W, H);
   if (touch.used || m !== 'play') { drawIcon(g, Sound.muted ? 'cisza' : 'glos', W - 24, 24); g.globalAlpha = calm ? .35 : 1; drawIcon(g, 'lampka', W - 60, 24); g.globalAlpha = 1; text(g, calm ? 'Efekty: mniej' : 'Efekty: pełne', W - 14, 38, C.dim, 1, 1, C.ink); }
-  if (m === 'menu') { const s = touch.used || go === 'Dotknij' ? 'Intro' : '[I] intro'; panel(g, 8, 8, textWidth(s) + 20, 22); text(g, s, 18, 16, C.brassHi); }
+  const play = y => { const s = go === 'Dotknij' ? 'Graj' : 'Graj [Enter]', w = textWidth(s) + 54, x = Math.round(cx - w / 2); px(g, C.ink, x - 1, y - 1, w + 2, 28); px(g, C.mint, x, y, w, 26); px(g, '#12241d', x + 2, y + 2, w - 4, 22); for (let i = 0; i < 6; i++) px(g, C.mint, x + 14 + i * 2, y + 7 + i, 2, 12 - i * 2); text(g, s, x + 34, y + 10, C.cream); };
   let y = Math.max(m === 'menu' ? 8 : -20, Math.round(H / 2 - 104)); const put = (s, c, gap = 12) => { for (const q of wrapText(s, W - 24)) { text(g, q, cx, y, c, .5, 1, C.ink); y += 12; } y += gap - 12; };
   if (m === 'menu' && H < 240) {               // telefon poziomo
     y = 12; text(g, 'Lis pod ziemią', cx, y, '#f28538', .5, 2, C.ink); y += 22; put('Szychta w kopalni Guido', C.brassHi, 16);
     put('Lata 80., historia alternatywna. Kurier Tadek Lis udaje elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 16);
     put(touch.used || matchMedia('(pointer: coarse)').matches ? 'Lewy kciuk: ruch. E: maszyny, Q: wybrana rzecz.' : 'E: maszyny   Q: użyj rzeczy   F: gwizd   I: plecak', C.dim, 16);
-    put('Odłączaj lampy, chowaj się, uważaj na psy.', '#ffb04a', 18); text(g, 'Dotknij albo [Enter]: zacznij szychtę', cx, y, C.mint, .5, 1, C.ink); y += 18; put('Fabuła i postacie są zmyślone.', C.dim);
+    put('Odłączaj lampy, chowaj się, uważaj na psy.', '#ffb04a', 18); play(y - 6); y += 28; put('Fabuła i postacie są zmyślone.', C.dim);
   } else if (m === 'menu') {
     if (W > 560) { g.drawImage(SHEETS.sneak[1][(S.clock * 5 | 0) % FRAMES], cx - 330, y - 40, FW * 2, FH * 2); g.drawImage(SHEETS.pies[3][(S.clock * 5 | 0) % FRAMES], cx + 170, y - 40, FW * 2, FH * 2); }
     text(g, 'Lis pod ziemią', cx, y, '#f28538', .5, W > 330 ? 3 : 2, C.ink); y += 32; put('Szychta w kopalni Guido', C.brassHi, 22);
     put('Polska lat 80., historia alternatywna. Kurier Tadek Lis udaje', C.cream); put('kopalnianego elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 20);
     if (touch.used || matchMedia('(pointer: coarse)').matches) put('Lewy kciuk: ruch. E: maszyny, Q: wybrana rzecz. Gwizd: przeciągnij i puść.', C.dim, 20); else { put('WASD lub strzałki: ruch   Shift: bieg (głośny!)', C.dim); put('E: maszyny i kryjówki   Q: użyj rzeczy   1, 2, 3: wybierz rzecz', C.dim); put('F: gwizd (przytrzymaj i celuj)   I: plecak   L: lampka   P: pauza', C.dim); put('M: dźwięk   O: mniej efektów', C.dim, 20); }
-    put('Odłączaj lampy, chowaj się w szafkach i pustych wózkach.', '#ffb04a'); put('Kolejka zagłusza kroki. Psy idą po świeżym tropie.', '#ffb04a', 22); text(g, `${go}: zacznij szychtę`, cx, y, C.mint, .5, 1, C.ink); y += 20; put(Sound.muted ? 'Dźwięk wyłączony' : 'Najlepiej grać ze słuchawkami: kroki słychać, zanim widać latarkę.', C.dim, 18); put('Fabuła i postacie są zmyślone.', C.dim); put('Kopalnia Guido istnieje naprawdę.', C.dim);
+    put('Odłączaj lampy, chowaj się w szafkach i pustych wózkach.', '#ffb04a'); put('Kolejka zagłusza kroki. Psy idą po świeżym tropie.', '#ffb04a', 22); play(y - 6); y += 32; put(Sound.muted ? 'Dźwięk wyłączony' : 'Najlepiej grać ze słuchawkami: kroki słychać, zanim widać latarkę.', C.dim, 18); put('Fabuła i postacie są zmyślone.', C.dim); put('Kopalnia Guido istnieje naprawdę.', C.dim);
   } else if (m === 'pause') { y += 60; text(g, 'Pauza', cx, y, C.cream, .5, 3, C.ink); y += 40; put(touch.used ? 'Dotknij ekranu, żeby grać dalej' : 'E: maszyny   Q: użyj rzeczy   F: gwizd   I: plecak   R: od nowa', C.dim, 22); put(`${go}: wracaj na dół`, C.mint); }
   else { const won = m === 'won'; y += 20; text(g, won ? 'Tadek wyjechał!' : 'Złapany!', cx, y, won ? C.mint : C.coral, .5, W > 330 ? 3 : 2, C.ink); y += 40; put(S.reason, C.cream, 18); put(`Czas: ${fmt(S.time)}   Alarmy: ${S.alarms}   Smaczki: ${S.facts.length}/${FACTS.length}`, C.dim, 16); put(won ? (S.record ? 'Nowy rekord!' : `Rekord: ${fmt(S.best)}`) : `Szafy podsłuchu: ${hacked()}/3`, C.brassHi, 26); put(`${go}: jeszcze jedna szychta`, C.mint); }
 }
