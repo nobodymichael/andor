@@ -710,6 +710,7 @@ addEventListener('keydown', e => {
   if (S.mode === 'intro') { if (S.modeT > .3 && ['Enter', 'Space', 'Escape', 'KeyE', 'KeyX'].includes(e.code)) start(); return; }
   if (S.mode === 'menu' || S.mode === 'won' || S.mode === 'lost') { if (S.modeT > (S.mode === 'menu' ? .35 : 1.3) && ['Enter', 'Space', 'KeyR'].includes(e.code)) begin(); return; }
   if (S.mode === 'eq') { packKey(e.code); return; }
+  if (S.mode === 'fact') { if (['Enter', 'Space', 'Escape', 'KeyE'].includes(e.code)) closeFact(); return; }
   if ((e.code === 'Escape' || e.code === 'KeyX') && S.mini) { Sound.close(); closeMini(); return; }
   if (e.code === 'Escape' && S.aim) { S.aim = null; return; }
   if (e.code === 'KeyP' || e.code === 'Escape') setPause(S.mode === 'play');
@@ -729,6 +730,7 @@ function bindPointer(cv) {
     e.preventDefault(); Sound.init(); touch.used = e.pointerType !== 'mouse';
     if (S.mode === 'intro') { if (S.modeT > .3) start(); return; }
     if (S.mode === 'eq') { packTap(toView(e)); return; }
+    if (S.mode === 'fact') { closeFact(); const q = toView(e); if (S.mode === 'play' && touch.used && q.x < VW / UI * .6) touch.stick = { id: e.pointerId, ox: q.x, oy: q.y, x: q.x, y: q.y }; return; }   // ten sam palec może od razu prowadzić
     if (S.mode === 'play' && !S.mini && !touch.used) { const q = slotAt(toView(e)); if (q) selectItem(q); return; }
     if (S.mini && !touch.used) { S.press = true; return; }
     if (S.mode === 'pause') { const q = toView(e); if (Math.hypot(q.x - VW / UI + 24, q.y - 24) < 20) Sound.toggle(); else if (Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) toggleCalm(); else setPause(false); return; } if (S.mode !== 'play') { const q = toView(e); if (touch.used && Math.hypot(q.x - VW / UI + 24, q.y - 24) < 20) { Sound.toggle(); return; } if (touch.used && Math.hypot(q.x - VW / UI + 60, q.y - 24) < 18) { toggleCalm(); return; } touch.run = false; if (S.modeT > (S.mode === 'menu' ? .35 : 1.3)) begin(); return; } if (!touch.used) return;
@@ -1062,9 +1064,17 @@ function whistle() {
   S.lures.push({ x0: p.x, y0: p.y, x: q.x, y: q.y, t: 0, rung: false, echo: true, near });
   if (!S.told.whistle) { S.told.whistle = true; say('Gwizd', near ? 'ten obok wie, skąd gwiżdżesz' : 'warta idzie tam, skąd wraca echo'); }
 }
+/* Ciekawostki: na komputerze mały napis u góry, na telefonie karta, która zatrzymuje grę. Przeczytana karta nie wraca w kolejnych próbach. */
+const readFacts = new Set();
+function tellFact(title, info, again) {
+  Sound.fact(); if (!touch.used) { say(title, info); S.toast.t = 6; S.toast.fact = true; return; }
+  if (readFacts.has(title) && !again) return;
+  readFacts.add(title); releaseAll(); S.card = { title, info }; setMode('fact'); Sound.siren(false);
+}
+function closeFact() { if (S.mode === 'fact' && S.modeT > .5) { S.card = null; setMode('play'); Sound.siren(S.siren); } }
 function updateItems(dt) {
   const p = S.player;
-  if (!S.toast) for (const f of FACTS) if (!S.facts.includes(f) && Math.hypot(f.x * T + 8 - p.x, f.y * T + 8 - p.y) < 26) { S.facts.push(f); say(f.title, f.info); S.toast.t = 6; S.toast.fact = true; Sound.fact(); break; }
+  if (!S.toast && !(touch.used && (S.mini || S.aim || chased()))) for (const f of FACTS) if (!S.facts.includes(f) && Math.hypot(f.x * T + 8 - p.x, f.y * T + 8 - p.y) < 26) { S.facts.push(f); tellFact(f.title, f.info); break; }
   S.loot = S.loot.filter(l => { if (Math.hypot(l.x - p.x, l.y - p.y) > 12) return true; S.bag[l.type]++; if (USABLE.includes(l.type) && !S.bag[S.sel]) S.sel = l.type; say(ITEMS[l.type].name + (S.sel === l.type ? ' [Q]' : ''), ITEMS[l.type].info); Sound.token(); return false; });
   for (let i = clouds.length; i--;) if ((clouds[i].t -= dt) <= 0) clouds.splice(i, 1);
   for (const s of S.snuff) { s.t -= dt; for (const g of S.guards) if (g.kind === 'pies' && !g.stun && g.trailCd < 1 && Math.hypot(g.x - s.x, g.y - s.y) < 26) { g.stun = 3; g.trail = 0; g.trailCd = 8; } }
@@ -1086,7 +1096,7 @@ function interaction() {
   if (S.hide) return { label: '[E] wyjdź z kryjówki', act: leaveHide };
   for (const h of HIDES) if (near(h.x, h.y, h.locker ? 21 : 25)) return { label: '[E] schowaj się', act: () => enterHide(h) };
   if (!S.blackout) { const i = LAMP.findIndex((l, i) => !S.lampsOff[i] && near(l.x, l.y, 15)); if (i >= 0) return { label: '[E] odłącz lampę', act: () => lampOff(i) }; }
-  if (near(TOOLBOX.x, TOOLBOX.y, 13)) return { label: '[E] obejrzyj skrzynkę', act: () => { say('Skrzynka elektryka', 'na wieku imię: Fryderyk. Dbał, by w kopalni było jasno'); S.toast.t = 6; S.toast.fact = true; Sound.fact(); } };
+  if (near(TOOLBOX.x, TOOLBOX.y, 13)) return { label: '[E] obejrzyj skrzynkę', act: () => { tellFact('Skrzynka elektryka', 'na wieku imię: Fryderyk. Dbał, by w kopalni było jasno', true); } };
   return null;
 }
 function updateObjectives(dt) {
@@ -1132,7 +1142,7 @@ function updateFx(dt) {
 function update(dt) {
   S.clock += dt; S.modeT += dt; Sound.ambient(dt);
   if (S.mode === 'intro') { Intro.update(); return; }
-  if (S.mode === 'pause' || S.mode === 'eq') return;
+  if (S.mode === 'pause' || S.mode === 'eq' || S.mode === 'fact') return;
   updateFx(dt);
   if (S.mode !== 'play') return;
   const real = dt; if (S.mini) dt *= CFG.workTime;      // robota przy maszynie prawie zatrzymuje świat
@@ -1599,6 +1609,14 @@ function drawPack(g) {
   const k = PACK[S.pick], own = S.bag[k]; let y = b.y + b.top + 6 * z + b.ch * b.rows; for (const q of wrapText(ITEMS[k].info, (b.w - 20) / z)) { text(g, q, cx, y, C.cream, .5, z); y += 11 * z; }
   text(g, USABLE.includes(k) ? (own ? (touch.used ? 'Przycisk Q używa tej rzeczy' : 'Leży pod [Q]') : 'Nie masz jej jeszcze') : own ? 'Działa samo' : 'Nie masz jej jeszcze', cx, b.y + b.h - 18 * (z > 1 ? 1.2 : 1), own ? C.mint : C.dim, .5, z);
 }
+/* Karta z ciekawostką na telefonie: gra stoi, aż ktoś dotknie ekranu. */
+function drawFact(g) {
+  const W = UW(), H = UH(), q = S.card, z = 2, w = Math.min(W - 24, 420), t = wrapText(q.title, (w - 28) / z), s = wrapText(q.info, (w - 28) / z), h = (t.length + s.length + 1) * 12 * z + 48, x = Math.round((W - w) / 2), cx = x + w / 2;
+  let y = Math.round((H - h) / 2); px(g, 'rgba(6,5,9,.7)', 0, 0, W, H); panel(g, x, y, w, h); y += 16;
+  for (const l of t) { text(g, l, cx, y, C.mint, .5, z); y += 12 * z; } y += 6;
+  for (const l of s) { text(g, l, cx, y, C.cream, .5, z); y += 12 * z; } y += 12;
+  if (S.modeT > .5) text(g, 'Dotknij, żeby grać dalej', cx, y, C.brassHi, .5, textWidth('Dotknij, żeby grać dalej') * z < w - 16 ? z : 1);
+}
 function drawTouch(g) {
   if (!touch.used) return;
   const m = tm(), disc = (c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
@@ -1635,7 +1653,7 @@ function drawScreen(g) {
 }
 function render() {
   if (S.mode === 'intro') { if (GL && GL.ok) GL.cv.style.visibility = 'hidden'; ctx.setTransform(UI, 0, 0, UI, 0, 0); Intro.draw(ctx, S.modeT); ctx.setTransform(1, 0, 0, 1, 0, 0); return; }
-  if (GL && GL.ok) GL.cv.style.visibility = ''; renderWorld(); ctx.setTransform(UI, 0, 0, UI, 0, 0); if (S.mode === 'eq') drawPack(ctx); else if (S.mode === 'play' || (S.mode === 'lost' && S.modeT < .9) || (S.mode === 'won' && S.modeT < 1.1)) drawHud(ctx); else drawScreen(ctx); ctx.setTransform(1, 0, 0, 1, 0, 0); }
+  if (GL && GL.ok) GL.cv.style.visibility = ''; renderWorld(); ctx.setTransform(UI, 0, 0, UI, 0, 0); if (S.mode === 'eq') drawPack(ctx); else if (S.mode === 'fact') drawFact(ctx); else if (S.mode === 'play' || (S.mode === 'lost' && S.modeT < .9) || (S.mode === 'won' && S.modeT < 1.1)) drawHud(ctx); else drawScreen(ctx); ctx.setTransform(1, 0, 0, 1, 0, 0); }
 
 /* ---------- 13. PĘTLA ---------- */
 bindPointer(canvas);
