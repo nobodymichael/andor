@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<meta name="description" content="Lis pod ziemią: skradanka w kopalni Guido, w całości w jednym pliku HTML.">
+<meta name="description" content="FEDRUN: skradanka w kopalni Guido, w całości w jednym pliku HTML.">
 <meta name="theme-color" content="#050508">
 <link rel="icon" href="data:,">
-<title>Lis pod ziemią</title>
+<title>FEDRUN</title>
 <style>
   html,body{margin:0;height:100%;background:#050508;overflow:hidden;overscroll-behavior:none}
   canvas{display:block;position:fixed;left:0;top:0;image-rendering:pixelated;touch-action:none;
@@ -14,12 +14,12 @@
 </style>
 </head>
 <body>
-<canvas id="gra" role="img" aria-label="Lis pod ziemią, gra skradankowa"></canvas>
+<canvas id="gra" role="img" aria-label="FEDRUN, gra skradankowa"></canvas>
 <script>
 'use strict';
 (() => {
 /* ============================================================
-   LIS POD ZIEMIĄ: SZYCHTA W GUIDO
+   FEDRUN
    1. Konfiguracja  2. Mapa   3. Czcionka  4. Grafika  5. Dźwięk
    6. Sterowanie    7. Stan   8. Gracz     9. Strażnicy
    10. Cele        11. Render 12. HUD     13. Pętla
@@ -1262,7 +1262,7 @@ const Intro = (() => {
     const z = textZoom(), base = Math.min(y + H * k + 10, h - 42);
     for (const [a, b, who, line] of SAY[i]) if (t >= a && t < b) {
       g.globalAlpha = clamp(Math.min((t - a) * 4, (b - t) * 4), 0, 1);
-      if (!line) { const o = g.globalAlpha; g.globalAlpha = o * .72; px(g, '#050508', 0, y + H * k / 2 - 34 | 0, w, 70); g.globalAlpha = o; text(g, 'Lis pod ziemią', w / 2, y + H * k / 2 - 14, '#f28538', .5, w > 330 ? 3 : 2, C.ink); text(g, 'Szychta w kopalni Guido', w / 2, y + H * k / 2 + 18, C.brassHi, .5, 1, C.ink); }
+      if (!line) { const o = g.globalAlpha; g.globalAlpha = o * .72; px(g, '#050508', 0, y + H * k / 2 - 34 | 0, w, 70); g.globalAlpha = o; text(g, 'FEDRUN', w / 2, y + H * k / 2 - 14, '#f28538', .5, w > 330 ? 3 : 2, C.ink); text(g, 'Szychta w kopalni Guido', w / 2, y + H * k / 2 + 18, C.brassHi, .5, 1, C.ink); }
       else { const cut = s => wrapText(s, (w - 28) / z), A = cut(who), B = cut(line), pw = Math.max(...[...A, ...B].map(textWidth)) * z + 24, ph = 10 + (A.length + B.length) * 13 * z; panel(g, Math.round((w - pw) / 2), base, pw, ph); let ty = base + 8 + (z - 1) * 4; for (const [L, c] of [[A, i === 1 ? (who === 'Tadek' ? C.mint : C.brassHi) : C.cream], [B, C.cream]]) for (const q of L) { text(g, q, w / 2, ty, c, .5, z); ty += 13 * z; } }
       g.globalAlpha = 1;
     }
@@ -1508,7 +1508,7 @@ function drawHud(g) {
     g.globalAlpha = hx < 150 && hy < 60 ? .5 : .93; panel(g, 6, 6, textWidth(goal) + 18, 33); text(g, st[0], 15, 13, st[1]); text(g, goal, 15, 25, C.cream); g.globalAlpha = 1;
   } else {
   g.globalAlpha = hx < 172 && hy < 120 ? .4 : .93; panel(g, 6, 6, 158, 86); g.globalAlpha = hx < 172 && hy < 120 ? .55 : 1;
-  text(g, 'Lis pod ziemią', 14, 13, C.brassHi); const st = S.siren ? ['Wykryty', C.coral] : S.guards.some(q => q.state === SUSPICIOUS) ? ['Podejrzenie', '#ffb04a'] : S.hide ? ['W kryjówce', C.mint] : S.dark ? ['W mroku', '#8fb4ff'] : S.lamp ? ['Świecisz', C.brassHi] : ['W świetle', C.brassHi]; text(g, 'Stan:', 14, 27, C.dim); text(g, st[0], 50, 27, st[1]);
+  text(g, 'FEDRUN', 14, 13, C.brassHi); const st = S.siren ? ['Wykryty', C.coral] : S.guards.some(q => q.state === SUSPICIOUS) ? ['Podejrzenie', '#ffb04a'] : S.hide ? ['W kryjówce', C.mint] : S.dark ? ['W mroku', '#8fb4ff'] : S.lamp ? ['Świecisz', C.brassHi] : ['W świetle', C.brassHi]; text(g, 'Stan:', 14, 27, C.dim); text(g, st[0], 50, 27, st[1]);
   [[`Szafy podsłuchu ${hacked()}/3`, hacked() === 3], ['Klucz do krat', S.token], ['Ładunek w centrali', S.planted], ['Ucieczka szolą', S.mode === 'won']].forEach(([s, ok], i) => { const y = 42 + i * 12; px(g, C.brass, 14, y - 1, 9, 9); px(g, ok ? C.mint : '#1b1a1d', 15, y, 7, 7); text(g, s, 29, y, ok ? '#77705f' : C.cream); }); g.globalAlpha = 1; }
   const r = 21, x = W - r - 9, y = r + 7;       // manometr alarmu
   for (const [q, c] of [[r + 1, C.ink], [r, C.brass], [r - 3, C.ink], [r - 4, C.cream]]) for (let j = -q; j < q; j++) { const w = Math.round(Math.sqrt(q * q - (j + .5) ** 2)); px(g, c, x - w, y + j, w * 2, 1); }
@@ -1638,13 +1638,13 @@ function drawScreen(g) {
   const Z = textZoom(), play = y => { const s = go === 'Dotknij' ? 'Graj' : 'Graj [Enter]'; g.save(); g.translate(Math.round(cx), y); g.scale(Z, Z); y = 0; const cx0 = 0, w = textWidth(s) + 54, x = Math.round(cx0 - w / 2); px(g, C.ink, x - 1, y - 1, w + 2, 28); px(g, C.mint, x, y, w, 26); px(g, '#12241d', x + 2, y + 2, w - 4, 22); for (let i = 0; i < 6; i++) px(g, C.mint, x + 14 + i * 2, y + 7 + i, 2, 12 - i * 2); text(g, s, x + 34, y + 10, C.cream); g.restore(); };
   let y = Z > 1 ? (m === 'menu' ? Math.max(64, Math.round(H / 2 - 300)) : Math.round(H / 2 - 170)) : Math.max(m === 'menu' ? 8 : -20, Math.round(H / 2 - 104)); const put = (s, c, gap = 12) => { for (const q of wrapText(s, (W - 24) / Z)) { text(g, q, cx, y, c, .5, Z, C.ink); y += Z > 1 ? 21 : 12; } y += gap - 12; };
   if (m === 'menu' && H < 240) {               // telefon poziomo
-    y = 12; text(g, 'Lis pod ziemią', cx, y, '#f28538', .5, 2, C.ink); y += 22; put('Szychta w kopalni Guido', C.brassHi, 16);
+    y = 12; text(g, 'FEDRUN', cx, y, '#f28538', .5, 2, C.ink); y += 22; put('Szychta w kopalni Guido', C.brassHi, 16);
     put('Lata 80., historia alternatywna. Kurier Tadek Lis udaje elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 16);
     put(touch.used || matchMedia('(pointer: coarse)').matches ? 'Lewy kciuk: ruch. E: maszyny, Q: wybrana rzecz.' : 'E: maszyny   Q: użyj rzeczy   F: gwizd   I: plecak', C.dim, 16);
     put('Odłączaj lampy, chowaj się, uważaj na psy.', '#ffb04a', 18); play(y - 6); y += 28; put('Fabuła i postacie są zmyślone.', C.dim);
   } else if (m === 'menu') {
     if (W > 560) { g.drawImage(SHEETS.sneak[1][(S.clock * 5 | 0) % FRAMES], cx - 330, y - 40, FW * 2, FH * 2); g.drawImage(SHEETS.pies[3][(S.clock * 5 | 0) % FRAMES], cx + 170, y - 40, FW * 2, FH * 2); }
-    text(g, 'Lis pod ziemią', cx, y, '#f28538', .5, W > 330 ? 3 : 2, C.ink); y += 32; put('Szychta w kopalni Guido', C.brassHi, 22);
+    text(g, 'FEDRUN', cx, y, '#f28538', .5, W > 330 ? 3 : 2, C.ink); y += 32; put('Szychta w kopalni Guido', C.brassHi, 22);
     if (Z > 1) put('Lata 80., historia alternatywna. Tadek Lis udaje elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 24); else { put('Polska lat 80., historia alternatywna. Kurier Tadek Lis udaje', C.cream); put('kopalnianego elektryka i zjeżdża zniszczyć tajny podsłuch.', C.cream, 20); }
     if (touch.used || matchMedia('(pointer: coarse)').matches) put('Lewy kciuk: ruch. E: maszyny, Q: wybrana rzecz. Gwizd: przeciągnij i puść.', C.dim, 20); else { put('WASD lub strzałki: ruch   Shift: bieg (głośny!)', C.dim); put('E: maszyny i kryjówki   Q: użyj rzeczy   1, 2, 3: wybierz rzecz', C.dim); put('F: gwizd (przytrzymaj i celuj)   I: plecak   L: lampka   P: pauza', C.dim); put('M: dźwięk   O: mniej efektów', C.dim, 20); }
     put('Odłączaj lampy, chowaj się w szafkach i pustych wózkach.', '#ffb04a'); put('Kolejka zagłusza kroki. Psy idą po świeżym tropie.', '#ffb04a', 22); play(y - 6); y += Z > 1 ? 70 : 32; put(Sound.muted ? 'Dźwięk wyłączony' : Z > 1 ? 'Najlepiej grać ze słuchawkami.' : 'Najlepiej grać ze słuchawkami: kroki słychać, zanim widać latarkę.', C.dim, 18); put('Fabuła i postacie są zmyślone.', C.dim); put('Kopalnia Guido istnieje naprawdę.', C.dim);
