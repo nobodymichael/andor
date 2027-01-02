@@ -19,7 +19,7 @@ Fabuła i postacie są zmyślone, a kopalnia Guido istnieje naprawdę.
 | E | E | maszyny, lampy i kryjówki |
 | Q | Q | użyj wybranej rzeczy |
 | 1, 2, 3 / kółko myszy | pasek rzeczy | wybierz rzecz |
-| F: przytrzymaj, wyceluj ruchem, puść | przeciągnij przycisk gwizdu i puść | gwizd, który zwabia wartę |
+| F lub prawy przycisk myszy: przytrzymaj, wskaż miejsce, puść | przeciągnij przycisk gwizdu i puść | gwizd, który zwabia jednego strażnika |
 | L | przycisk lampki | lampka Tadka |
 | I / Tab | przycisk plecaka | plecak |
 | X | Stop | przerwij robotę przy maszynie |
